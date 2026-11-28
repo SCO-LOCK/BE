@@ -33,7 +33,7 @@ public class ClientRequest extends BaseEntity {
     @JoinColumn(name = "project_id", nullable = false)
     private Project project;
 
-    @Column(name = "request_text", nullable = false, columnDefinition = "longtext")
+    @Column(name = "request_text", nullable = false, length = 2000)
     private String requestText;
 
     @Builder

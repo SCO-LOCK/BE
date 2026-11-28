@@ -41,7 +41,7 @@ public class CriteriaVersion extends BaseEntity {
     @Column(name = "version_no", nullable = false)
     private Integer versionNo;
 
-    @Column(name = "source_text", columnDefinition = "longtext")
+    @Column(name = "source_text", length = 2000)
     private String sourceText;
 
     @Enumerated(EnumType.STRING)
