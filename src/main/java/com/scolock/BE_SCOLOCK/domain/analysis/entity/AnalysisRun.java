@@ -71,6 +71,9 @@ public class AnalysisRun extends BaseEntity {
     @Column(name = "started_at")
     private LocalDateTime startedAt;
 
+    @Column(name = "llm_called_at")
+    private LocalDateTime llmCalledAt;
+
     @Column(name = "finished_at")
     private LocalDateTime finishedAt;
 

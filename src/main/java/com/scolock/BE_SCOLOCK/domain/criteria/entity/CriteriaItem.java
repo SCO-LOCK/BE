@@ -14,6 +14,8 @@ import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Getter
 @Entity
@@ -39,4 +41,8 @@ public class CriteriaItem extends BaseEntity {
 
     @Column(nullable = false, columnDefinition = "text")
     private String content;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "source_ids", columnDefinition = "json")
+    private String sourceIds;
 }
