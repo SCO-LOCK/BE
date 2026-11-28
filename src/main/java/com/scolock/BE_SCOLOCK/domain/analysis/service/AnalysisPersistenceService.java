@@ -4,7 +4,6 @@ import com.scolock.BE_SCOLOCK.domain.analysis.ai.RequestAnalysisClient;
 import com.scolock.BE_SCOLOCK.domain.analysis.dto.AnalysisResult;
 import com.scolock.BE_SCOLOCK.domain.analysis.entity.AnalysisItem;
 import com.scolock.BE_SCOLOCK.domain.analysis.entity.AnalysisRun;
-import com.scolock.BE_SCOLOCK.domain.analysis.enums.AnalysisStatus;
 import com.scolock.BE_SCOLOCK.domain.analysis.repository.AnalysisRunRepository;
 import com.scolock.BE_SCOLOCK.domain.analysis.repository.AnalysisItemRepository;
 import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaVersion;
@@ -14,6 +13,7 @@ import com.scolock.BE_SCOLOCK.domain.project.service.ProjectService;
 import com.scolock.BE_SCOLOCK.domain.request.entity.ClientRequest;
 import com.scolock.BE_SCOLOCK.domain.request.service.ClientRequestService;
 import com.scolock.BE_SCOLOCK.global.apiPayload.code.status.ErrorStatus;
+import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
 import com.scolock.BE_SCOLOCK.global.exception.GeneralException;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -51,11 +51,11 @@ public class AnalysisPersistenceService {
             throw new GeneralException(ErrorStatus.BAD_REQUEST);
         }
         if (analysisRunRepository.existsByClientRequestIdAndStatusIn(requestId,
-                List.of(AnalysisStatus.COMPLETED))) {
+                List.of(AiRunStatus.COMPLETED))) {
             throw new GeneralException(ErrorStatus.ANALYSIS_ALREADY_COMPLETED);
         }
         if (analysisRunRepository.existsByClientRequestIdAndStatusIn(requestId,
-                List.of(AnalysisStatus.PENDING, AnalysisStatus.PROCESSING))) {
+                List.of(AiRunStatus.PENDING, AiRunStatus.PROCESSING))) {
             throw new GeneralException(ErrorStatus.ANALYSIS_IN_PROGRESS);
         }
         CriteriaVersion criteriaVersion = criteriaVersionService.getLatestCriteriaVersionByProjectId(projectId);
@@ -63,11 +63,11 @@ public class AnalysisPersistenceService {
         AnalysisRun analysis = AnalysisRun.builder()
                 .clientRequest(request)
                 .criteriaVersion(criteriaVersion)
-                .status(AnalysisStatus.PENDING)
+                .status(AiRunStatus.PENDING)
                 .promptVersion(RequestAnalysisClient.PROMPT_VERSION)
                 .build();
         analysisRunRepository.save(analysis);
-        return new AnalysisInput(analysis.getId(), criteriaVersion.getCriteriaText(), request.getRequestText());
+        return new AnalysisInput(analysis.getId(), criteriaVersion.getSourceText(), request.getRequestText());
     }
 
     @Transactional

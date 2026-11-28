@@ -50,8 +50,8 @@ public class CriteriaFile extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @ColumnDefault("'PENDING'")
-    @Column(name = "extraction_status", nullable = false)
-    private ExtractionStatus extractionStatus;
+    @Column(name = "text_extraction_status", nullable = false)
+    private ExtractionStatus textExtractionStatus;
 
     @Column(name = "extracted_text", columnDefinition = "longtext")
     private String extractedText;
@@ -63,7 +63,7 @@ public class CriteriaFile extends BaseEntity {
             String originalFilename,
             String mimeType,
             Long fileSizeBytes,
-            ExtractionStatus extractionStatus,
+            ExtractionStatus textExtractionStatus,
             String extractedText
     ) {
         this.criteriaVersion = criteriaVersion;
@@ -71,7 +71,7 @@ public class CriteriaFile extends BaseEntity {
         this.originalFilename = originalFilename;
         this.mimeType = mimeType;
         this.fileSizeBytes = fileSizeBytes;
-        this.extractionStatus = extractionStatus == null ? ExtractionStatus.PENDING : extractionStatus;
+        this.textExtractionStatus = textExtractionStatus == null ? ExtractionStatus.PENDING : textExtractionStatus;
         this.extractedText = extractedText;
     }
 }

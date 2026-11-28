@@ -1,9 +1,12 @@
 package com.scolock.BE_SCOLOCK.domain.criteria.entity;
 
+import com.scolock.BE_SCOLOCK.domain.criteria.enums.CriteriaVersionStatus;
 import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
 import com.scolock.BE_SCOLOCK.global.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -12,10 +15,12 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.ColumnDefault;
 
 @Getter
 @Entity
@@ -36,17 +41,25 @@ public class CriteriaVersion extends BaseEntity {
     @Column(name = "version_no", nullable = false)
     private Integer versionNo;
 
-    @Column(name = "criteria_text", columnDefinition = "longtext")
-    private String criteriaText;
+    @Column(name = "source_text", columnDefinition = "longtext")
+    private String sourceText;
+
+    @Enumerated(EnumType.STRING)
+    @ColumnDefault("'DRAFT'")
+    @Column(nullable = false)
+    private CriteriaVersionStatus status = CriteriaVersionStatus.DRAFT;
+
+    @Column(name = "confirmed_at")
+    private LocalDateTime confirmedAt;
 
     @Builder
     public CriteriaVersion(
             Project project,
             Integer versionNo,
-            String criteriaText
+            String sourceText
     ) {
         this.project = project;
         this.versionNo = versionNo;
-        this.criteriaText = criteriaText;
+        this.sourceText = sourceText;
     }
 }
