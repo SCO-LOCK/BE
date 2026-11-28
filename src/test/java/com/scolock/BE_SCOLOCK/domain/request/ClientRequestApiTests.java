@@ -55,6 +55,15 @@ class ClientRequestApiTests {
     }
 
     @Test
+    void rejectsRequestTextOver2000Characters() throws Exception {
+        mockMvc.perform(post("/projects/{projectId}/requests", projectId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"requestText\":\"%s\"}".formatted("가".repeat(2001))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.data.requestText").isNotEmpty());
+    }
+
+    @Test
     void createsRequestAndPersistsProjectRelationshipAndCreatedAt() throws Exception {
         String response = mockMvc.perform(post("/projects/{projectId}/requests", projectId)
                         .contentType(MediaType.APPLICATION_JSON)

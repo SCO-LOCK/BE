@@ -2,15 +2,17 @@ package com.scolock.BE_SCOLOCK.domain;
 
 import com.scolock.BE_SCOLOCK.domain.analysis.entity.AnalysisItem;
 import com.scolock.BE_SCOLOCK.domain.analysis.entity.AnalysisRun;
-import com.scolock.BE_SCOLOCK.domain.analysis.enums.AnalysisClassification;
-import com.scolock.BE_SCOLOCK.domain.analysis.enums.AnalysisStatus;
+import com.scolock.BE_SCOLOCK.domain.analysis.enums.RequestAnalysisClassification;
+import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaExtractionRun;
 import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaFile;
+import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaItem;
 import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaVersion;
+import com.scolock.BE_SCOLOCK.domain.criteria.enums.CriteriaVersionStatus;
 import com.scolock.BE_SCOLOCK.domain.criteria.enums.ExtractionStatus;
 import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
-import com.scolock.BE_SCOLOCK.domain.project.enums.ProjectStatus;
 import com.scolock.BE_SCOLOCK.domain.request.entity.ClientRequest;
 import com.scolock.BE_SCOLOCK.domain.user.entity.User;
+import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
 import org.junit.jupiter.api.Test;
@@ -35,7 +37,7 @@ class EntityMappingTests {
         User user = persist(User.builder().kakaoId(100L).build());
         Project project = persist(Project.builder().owner(user).name("프로젝트").build());
         CriteriaVersion version = persist(CriteriaVersion.builder()
-                .project(project).versionNo(1).criteriaText("제작 기준").build());
+                .project(project).versionNo(1).sourceText("제작 기준").build());
         CriteriaFile file = persist(CriteriaFile.builder().criteriaVersion(version)
                 .storageKey("criteria/spec.pdf").originalFilename("spec.pdf")
                 .mimeType("application/pdf").fileSizeBytes(1024L).build());
@@ -46,22 +48,26 @@ class EntityMappingTests {
                 .criteriaVersion(version).resultJson(json).build());
         AnalysisItem item = persist(AnalysisItem.builder().analysisRun(run).itemOrder(1)
                 .title("제작 정보 확인")
-                .requestExcerpt("수정 요청").classification(AnalysisClassification.MISSING_INFO)
+                .suggestedQuestion("어떤 정보가 필요한가요?").classification(RequestAnalysisClassification.MISSING_INFO)
                 .reason("제작 반영에 필요한 정보 확인 필요").build());
         entityManager.flush();
         entityManager.clear();
 
         AnalysisItem loaded = entityManager.find(AnalysisItem.class, item.getId());
         AnalysisRun loadedRun = loaded.getAnalysisRun();
+        assertThat(loaded.getRequestExcerpt()).isNull();
         assertThat(loaded.getTitle()).isEqualTo("제작 정보 확인");
-        assertThat(loaded.getClassification()).isEqualTo(AnalysisClassification.MISSING_INFO);
+        assertThat(loaded.getClassification()).isEqualTo(RequestAnalysisClassification.MISSING_INFO);
         assertThat(loadedRun.getResultJson()).isEqualTo(json);
-        assertThat(loadedRun.getStatus()).isEqualTo(AnalysisStatus.PENDING);
+        assertThat(loadedRun.getStatus()).isEqualTo(AiRunStatus.PENDING);
         assertThat(loadedRun.getClientRequest().getProject().getOwner().getKakaoId()).isEqualTo(100L);
-        assertThat(loadedRun.getCriteriaVersion().getId()).isEqualTo(version.getId());
-        assertThat(entityManager.find(CriteriaFile.class, file.getId()).getExtractionStatus())
+        CriteriaVersion loadedVersion = loadedRun.getCriteriaVersion();
+        assertThat(loadedVersion.getId()).isEqualTo(version.getId());
+        assertThat(loadedVersion.getSourceText()).isEqualTo("제작 기준");
+        assertThat(loadedVersion.getStatus()).isEqualTo(CriteriaVersionStatus.DRAFT);
+        assertThat(loadedVersion.getConfirmedAt()).isNull();
+        assertThat(entityManager.find(CriteriaFile.class, file.getId()).getTextExtractionStatus())
                 .isEqualTo(ExtractionStatus.PENDING);
-        assertThat(entityManager.find(Project.class, project.getId()).getStatus()).isEqualTo(ProjectStatus.ACTIVE);
         assertThat(user.getCreatedAt()).isNotNull();
         assertThat(user.getUpdatedAt()).isNotNull();
         assertThat(project.getCreatedAt()).isNotNull();
@@ -77,7 +83,49 @@ class EntityMappingTests {
     }
 
     @Test
-    void rejectsInvalidAnalysisStatusWrittenWithSql() {
+    void mapsMultipleExtractionRunsForOneCriteriaVersion() {
+        User user = persist(User.builder().kakaoId(100L).build());
+        Project project = persist(Project.builder().owner(user).name("프로젝트").build());
+        CriteriaVersion version = persist(CriteriaVersion.builder().project(project).versionNo(1).build());
+        entityManager.flush();
+        entityManager.createNativeQuery("""
+                insert into criteria_extraction_runs (criteria_version_id, prompt_version, created_at, updated_at)
+                values (:versionId, 'v1', current_timestamp, current_timestamp),
+                       (:versionId, 'v2', current_timestamp, current_timestamp)
+                """).setParameter("versionId", version.getId()).executeUpdate();
+
+        var runs = entityManager.createQuery("""
+                select r from CriteriaExtractionRun r where r.criteriaVersion.id = :versionId
+                """, CriteriaExtractionRun.class).setParameter("versionId", version.getId()).getResultList();
+        assertThat(runs).extracting(CriteriaExtractionRun::getPromptVersion).containsExactlyInAnyOrder("v1", "v2");
+        assertThat(runs).extracting(CriteriaExtractionRun::getStatus).containsOnly(AiRunStatus.PENDING);
+    }
+
+    @Test
+    void enforcesCriteriaItemOrderPerVersion() {
+        User user = persist(User.builder().kakaoId(100L).build());
+        Project project = persist(Project.builder().owner(user).name("프로젝트").build());
+        CriteriaVersion first = persist(CriteriaVersion.builder().project(project).versionNo(1).build());
+        CriteriaVersion second = persist(CriteriaVersion.builder().project(project).versionNo(2).build());
+        String insert = """
+                insert into criteria_items (criteria_version_id, item_order, title, content, created_at, updated_at)
+                values (:versionId, 1, '화면 비율', '9:16 세로형', current_timestamp, current_timestamp)
+                """;
+        entityManager.createNativeQuery(insert).setParameter("versionId", first.getId()).executeUpdate();
+        entityManager.createNativeQuery(insert).setParameter("versionId", second.getId()).executeUpdate();
+
+        CriteriaItem item = entityManager.createQuery(
+                        "select i from CriteriaItem i where i.criteriaVersion.id = :versionId", CriteriaItem.class)
+                .setParameter("versionId", first.getId()).getSingleResult();
+        assertThat(item.getItemOrder()).isEqualTo(1);
+        assertThat(item.getTitle()).isEqualTo("화면 비율");
+        assertThat(item.getContent()).isEqualTo("9:16 세로형");
+        assertThatThrownBy(() -> entityManager.createNativeQuery(insert)
+                .setParameter("versionId", first.getId()).executeUpdate()).isInstanceOf(PersistenceException.class);
+    }
+
+    @Test
+    void rejectsInvalidAiRunStatusWrittenWithSql() {
         User user = persist(User.builder().kakaoId(100L).build());
         Project project = persist(Project.builder().owner(user).name("프로젝트").build());
         CriteriaVersion version = persist(CriteriaVersion.builder().project(project).versionNo(1).build());
@@ -87,7 +135,7 @@ class EntityMappingTests {
         entityManager.clear();
 
         assertThatThrownBy(() -> entityManager.createNativeQuery(
-                        "update analysis_runs set status = :status where id = :id")
+                        "update request_analysis_runs set status = :status where id = :id")
                 .setParameter("status", "COMPLETEDD")
                 .setParameter("id", run.getId())
                 .executeUpdate()).isInstanceOf(PersistenceException.class);
@@ -114,6 +162,25 @@ class EntityMappingTests {
     }
 
     @Test
+    void rejectsNullSuggestedQuestionInDatabase() {
+        User user = persist(User.builder().kakaoId(100L).build());
+        Project project = persist(Project.builder().owner(user).name("프로젝트").build());
+        CriteriaVersion version = persist(CriteriaVersion.builder().project(project).versionNo(1).build());
+        ClientRequest request = persist(ClientRequest.builder().project(project).requestText("요청").build());
+        AnalysisRun run = persist(AnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
+        AnalysisItem item = persist(AnalysisItem.builder().analysisRun(run).itemOrder(1)
+                .title("색상 확인").classification(RequestAnalysisClassification.MISSING_INFO)
+                .reason("색상 값 누락").suggestedQuestion("어떤 색상인가요?").build());
+        entityManager.flush();
+
+        assertThatThrownBy(() -> entityManager.createNativeQuery(
+                        "update request_analysis_items set suggested_question = null where id = :id")
+                .setParameter("id", item.getId()).executeUpdate())
+                .isInstanceOf(PersistenceException.class)
+                .hasRootCauseInstanceOf(java.sql.SQLIntegrityConstraintViolationException.class);
+    }
+
+    @Test
     void rejectsDuplicateItemOrderWithinAnalysis() {
         User user = persist(User.builder().kakaoId(100L).build());
         Project project = persist(Project.builder().owner(user).name("프로젝트").build());
@@ -121,12 +188,12 @@ class EntityMappingTests {
         ClientRequest request = persist(ClientRequest.builder().project(project).requestText("요청").build());
         AnalysisRun run = persist(AnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
         persist(AnalysisItem.builder().analysisRun(run).itemOrder(1).requestExcerpt("요청")
-                .title("요청 의미 확인")
-                .classification(AnalysisClassification.AMBIGUOUS).reason("요청 해석 확인 필요").build());
+                .title("요청 의미 확인").suggestedQuestion("어떤 의미인가요?")
+                .classification(RequestAnalysisClassification.AMBIGUOUS).reason("요청 해석 확인 필요").build());
         assertThatThrownBy(() -> {
             persist(AnalysisItem.builder().analysisRun(run).itemOrder(1).requestExcerpt("요청")
-                    .title("제작 기준 변경 확인")
-                    .classification(AnalysisClassification.BASELINE_CHANGE).reason("기존 제작 기준 변경 가능성").build());
+                    .title("제작 기준 변경 확인").suggestedQuestion("기준을 변경할까요?")
+                    .classification(RequestAnalysisClassification.BASELINE_CHANGE).reason("기존 제작 기준 변경 가능성").build());
             entityManager.flush();
         }).isInstanceOf(PersistenceException.class);
     }
