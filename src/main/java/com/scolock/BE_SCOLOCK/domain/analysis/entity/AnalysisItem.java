@@ -40,7 +40,7 @@ public class AnalysisItem {
     @Column(name = "title", nullable = false, columnDefinition = "text")
     private String title;
 
-    @Column(name = "request_excerpt", nullable = false, columnDefinition = "text")
+    @Column(name = "request_excerpt", columnDefinition = "text")
     private String requestExcerpt;
 
     @Enumerated(EnumType.STRING)
@@ -53,7 +53,7 @@ public class AnalysisItem {
     @Column(name = "criteria_evidence", columnDefinition = "text")
     private String criteriaEvidence;
 
-    @Column(name = "suggested_question", columnDefinition = "text")
+    @Column(name = "suggested_question", nullable = false, columnDefinition = "text")
     private String suggestedQuestion;
 
     @Builder

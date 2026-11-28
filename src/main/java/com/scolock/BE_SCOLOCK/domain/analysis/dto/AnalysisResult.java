@@ -17,7 +17,7 @@ public record AnalysisResult(
             @NotNull RequestAnalysisClassification type,
             @NotBlank String title,
             @JsonProperty(value = "existing_baseline", required = true) @NotNull String existingBaseline,
-            @JsonProperty(value = "request_excerpt", required = true) @NotBlank String requestExcerpt,
+            @JsonProperty(value = "request_excerpt", required = true) String requestExcerpt,
             @NotBlank String reason,
             @JsonProperty(value = "suggested_question", required = true) @NotBlank String suggestedQuestion
     ) {

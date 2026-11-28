@@ -7,6 +7,7 @@ import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 @Schema(description = "AI 분석 조회 응답")
 public record AnalysisResponse(
@@ -61,7 +62,7 @@ public record AnalysisResponse(
             RequestAnalysisClassification classification,
             @Schema(description = "관련 제작 기준. 해당 기준이 없으면 null입니다.", example = "기존 버튼 색상은 파란색입니다.", nullable = true)
             String criteriaEvidence,
-            @Schema(description = "클라이언트 요청 원문 인용", example = "버튼 색상을 변경해 주세요.")
+            @Schema(description = "클라이언트 요청 원문 인용. 인용문이 없으면 빈 문자열입니다.", example = "버튼 색상을 변경해 주세요.")
             String requestExcerpt,
             @Schema(description = "확인이 필요한 이유", example = "변경할 색상이 지정되지 않았습니다.")
             String reason,
@@ -76,7 +77,7 @@ public record AnalysisResponse(
                     item.getTitle(),
                     item.getClassification(),
                     item.getCriteriaEvidence(),
-                    item.getRequestExcerpt(),
+                    Objects.toString(item.getRequestExcerpt(), ""),
                     item.getReason(),
                     item.getSuggestedQuestion()
             );
