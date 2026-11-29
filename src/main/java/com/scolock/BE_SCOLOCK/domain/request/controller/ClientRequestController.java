@@ -1,5 +1,6 @@
 package com.scolock.BE_SCOLOCK.domain.request.controller;
 
+import com.scolock.BE_SCOLOCK.domain.request.dto.ClientRequestListResponse;
 import com.scolock.BE_SCOLOCK.domain.request.dto.ClientRequestResponse;
 import com.scolock.BE_SCOLOCK.domain.request.dto.CreateClientRequestRequest;
 import com.scolock.BE_SCOLOCK.domain.request.service.ClientRequestService;
@@ -15,6 +16,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -80,5 +82,13 @@ public class ClientRequestController {
             @PathVariable @Positive(message = "프로젝트 ID는 양수여야 합니다.") Long projectId,
             @Valid @RequestBody CreateClientRequestRequest input) {
         return ApiResponse.onCreated(clientRequestService.create(projectId, TEMPORARY_USER_ID, input));
+    }
+
+    @Operation(summary = "클라이언트 요청 목록 조회",
+            description = "프로젝트의 요청 사항을 최신 등록순으로 조회합니다. 분석 이력이 없으면 분석 ID와 상태는 null입니다.")
+    @GetMapping
+    public ApiResponse<ClientRequestListResponse> list(
+            @PathVariable @Positive(message = "프로젝트 ID는 양수여야 합니다.") Long projectId) {
+        return ApiResponse.onSuccess(clientRequestService.list(projectId, TEMPORARY_USER_ID));
     }
 }

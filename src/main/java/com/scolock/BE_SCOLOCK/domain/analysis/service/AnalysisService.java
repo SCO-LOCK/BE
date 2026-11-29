@@ -7,7 +7,7 @@ import com.scolock.BE_SCOLOCK.domain.analysis.entity.RequestAnalysisRun;
 import com.scolock.BE_SCOLOCK.domain.analysis.repository.AnalysisItemRepository;
 import com.scolock.BE_SCOLOCK.domain.analysis.repository.AnalysisRunRepository;
 import com.scolock.BE_SCOLOCK.domain.analysis.service.AnalysisPersistenceService.AnalysisInput;
-import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
+import com.scolock.BE_SCOLOCK.domain.project.service.ProjectService;
 import com.scolock.BE_SCOLOCK.global.apiPayload.code.status.ErrorStatus;
 import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
 import com.scolock.BE_SCOLOCK.global.exception.GeneralException;
@@ -25,6 +25,7 @@ public class AnalysisService {
     private final AnalysisWorker analysisWorker;
     private final AnalysisRunRepository analysisRunRepository;
     private final AnalysisItemRepository analysisItemRepository;
+    private final ProjectService projectService;
 
     public CreateAnalysisResponse create(Long projectId, Long requestId, Long userId) {
         AnalysisInput analysisInput = analysisPersistenceService.start(projectId, requestId, userId);
@@ -44,10 +45,7 @@ public class AnalysisService {
                 .orElseThrow(() -> new GeneralException(ErrorStatus.ANALYSIS_NOT_FOUND));
 
         // 분석에 연결된 프로젝트의 소유권 확인
-        Project project = run.getClientRequest().getProject();
-        if (!project.getOwner().getId().equals(userId)) {
-            throw new GeneralException(ErrorStatus.FORBIDDEN);
-        }
+        projectService.getOwnedProject(run.getClientRequest().getProject().getId(), userId);
 
         // 분석이 완료된 경우에만 분석 결과를 조회
         List<RequestAnalysisItem> items = run.getStatus() == AiRunStatus.COMPLETED

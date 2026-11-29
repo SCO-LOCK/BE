@@ -8,7 +8,6 @@ import com.scolock.BE_SCOLOCK.domain.analysis.repository.AnalysisRunRepository;
 import com.scolock.BE_SCOLOCK.domain.analysis.repository.AnalysisItemRepository;
 import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaVersion;
 import com.scolock.BE_SCOLOCK.domain.criteria.service.CriteriaVersionService;
-import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
 import com.scolock.BE_SCOLOCK.domain.project.service.ProjectService;
 import com.scolock.BE_SCOLOCK.domain.request.entity.ClientRequest;
 import com.scolock.BE_SCOLOCK.domain.request.service.ClientRequestService;
@@ -41,10 +40,7 @@ public class AnalysisPersistenceService {
 
     @Transactional
     public AnalysisInput start(Long projectId, Long requestId, Long userId) {
-        Project project = projectService.getProjectById(projectId);
-        if (!project.getOwner().getId().equals(userId)) {
-            throw new GeneralException(ErrorStatus.FORBIDDEN);
-        }
+        projectService.getOwnedProject(projectId, userId);
 
         ClientRequest request = clientRequestService.getClientRequestByIdAndProjectId(requestId, projectId);
         if (request.getRequestText() == null || request.getRequestText().isBlank()) {

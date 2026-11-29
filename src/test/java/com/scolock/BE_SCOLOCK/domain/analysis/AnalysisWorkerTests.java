@@ -10,6 +10,7 @@ import com.scolock.BE_SCOLOCK.domain.analysis.service.AnalysisPersistenceService
 import com.scolock.BE_SCOLOCK.domain.analysis.service.AnalysisPersistenceService.AnalysisInput;
 import com.scolock.BE_SCOLOCK.domain.analysis.service.AnalysisService;
 import com.scolock.BE_SCOLOCK.domain.analysis.service.AnalysisWorker;
+import com.scolock.BE_SCOLOCK.domain.project.service.ProjectService;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -29,6 +30,7 @@ class AnalysisWorkerTests {
     @MockitoBean private RequestAnalysisClient aiClient;
     @MockitoBean private AnalysisRunRepository analysisRunRepository;
     @MockitoBean private AnalysisItemRepository analysisItemRepository;
+    @MockitoBean private ProjectService projectService;
 
     @Test
     void respondsWhileAiIsStillRunningThenSavesResult() throws Exception {

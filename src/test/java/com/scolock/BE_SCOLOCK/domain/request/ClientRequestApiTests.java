@@ -1,10 +1,13 @@
 package com.scolock.BE_SCOLOCK.domain.request;
 
 import com.jayway.jsonpath.JsonPath;
+import com.scolock.BE_SCOLOCK.domain.analysis.entity.RequestAnalysisRun;
+import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaVersion;
 import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
 import com.scolock.BE_SCOLOCK.domain.request.entity.ClientRequest;
 import com.scolock.BE_SCOLOCK.domain.request.repository.ClientRequestRepository;
 import com.scolock.BE_SCOLOCK.domain.user.entity.User;
+import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,6 +55,52 @@ class ClientRequestApiTests {
                        (2, 1002, current_timestamp, current_timestamp)
                 """);
         projectId = createProject(1L);
+    }
+
+    @Test
+    void listsOnlyProjectRequestsWithTheirLatestAnalysis() throws Exception {
+        Project project = entityManager.getReference(Project.class, projectId);
+        CriteriaVersion criteria = CriteriaVersion.builder().project(project).versionNo(1).build();
+        entityManager.persist(criteria);
+        ClientRequest analyzed = clientRequestRepository.save(
+                ClientRequest.builder().project(project).requestText("첫 요청").build());
+        entityManager.persist(RequestAnalysisRun.builder().clientRequest(analyzed).criteriaVersion(criteria)
+                .status(AiRunStatus.FAILED).build());
+        RequestAnalysisRun retry = RequestAnalysisRun.builder().clientRequest(analyzed).criteriaVersion(criteria)
+                .status(AiRunStatus.PROCESSING).build();
+        entityManager.persist(retry);
+        ClientRequest pending = clientRequestRepository.save(
+                ClientRequest.builder().project(project).requestText("다음 요청").build());
+        Project other = entityManager.getReference(Project.class, createProject(1L));
+        clientRequestRepository.save(ClientRequest.builder().project(other).requestText("다른 프로젝트 요청").build());
+
+        mockMvc.perform(get("/projects/{projectId}/requests", projectId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.requests.length()").value(2))
+                .andExpect(jsonPath("$.data.requests[0].requestId").value(pending.getId()))
+                .andExpect(jsonPath("$.data.requests[0].requestText").value("다음 요청"))
+                .andExpect(jsonPath("$.data.requests[0].createdAt").isString())
+                .andExpect(jsonPath("$.data.requests[0].latestAnalysisId").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data.requests[0].analysisStatus").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data.requests[1].requestId").value(analyzed.getId()))
+                .andExpect(jsonPath("$.data.requests[1].latestAnalysisId").value(retry.getId()))
+                .andExpect(jsonPath("$.data.requests[1].analysisStatus").value("PROCESSING"));
+    }
+
+    @Test
+    void returnsEmptyListForProjectWithoutRequests() throws Exception {
+        mockMvc.perform(get("/projects/{projectId}/requests", projectId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.requests").isArray())
+                .andExpect(jsonPath("$.data.requests").isEmpty());
+    }
+
+    @Test
+    void checksProjectBeforeListingRequests() throws Exception {
+        mockMvc.perform(get("/projects/{projectId}/requests", createProject(2L)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/projects/{projectId}/requests", Long.MAX_VALUE))
+                .andExpect(status().isNotFound());
     }
 
     @Test

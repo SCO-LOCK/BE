@@ -1,13 +1,20 @@
 package com.scolock.BE_SCOLOCK.domain.request.service;
 
+import com.scolock.BE_SCOLOCK.domain.analysis.repository.AnalysisRunRepository;
+import com.scolock.BE_SCOLOCK.domain.analysis.repository.AnalysisRunRepository.RunStatus;
 import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
 import com.scolock.BE_SCOLOCK.domain.project.service.ProjectService;
+import com.scolock.BE_SCOLOCK.domain.request.dto.ClientRequestListResponse;
 import com.scolock.BE_SCOLOCK.domain.request.dto.ClientRequestResponse;
+import com.scolock.BE_SCOLOCK.domain.request.dto.ClientRequestSummary;
 import com.scolock.BE_SCOLOCK.domain.request.dto.CreateClientRequestRequest;
 import com.scolock.BE_SCOLOCK.domain.request.entity.ClientRequest;
 import com.scolock.BE_SCOLOCK.domain.request.repository.ClientRequestRepository;
 import com.scolock.BE_SCOLOCK.global.apiPayload.code.status.ErrorStatus;
 import com.scolock.BE_SCOLOCK.global.exception.GeneralException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +26,7 @@ public class ClientRequestService {
 
     private final ProjectService projectService;
     private final ClientRequestRepository clientRequestRepository;
+    private final AnalysisRunRepository analysisRunRepository;
 
     public ClientRequest getClientRequestByIdAndProjectId(Long requestId, Long projectId) {
         return clientRequestRepository.findByIdAndProjectId(requestId, projectId)
@@ -27,10 +35,7 @@ public class ClientRequestService {
 
     @Transactional
     public ClientRequestResponse create(Long projectId, Long userId, CreateClientRequestRequest input) {
-        Project project = projectService.getProjectById(projectId);
-        if (!project.getOwner().getId().equals(userId)) {
-            throw new GeneralException(ErrorStatus.FORBIDDEN);
-        }
+        Project project = projectService.getOwnedProject(projectId, userId);
 
         ClientRequest request = ClientRequest.builder()
                 .project(project)
@@ -38,4 +43,20 @@ public class ClientRequestService {
                 .build();
         return ClientRequestResponse.from(clientRequestRepository.save(request));
     }
+
+    public ClientRequestListResponse list(Long projectId, Long userId) {
+        projectService.getOwnedProject(projectId, userId);
+        List<ClientRequest> requests = clientRequestRepository.findByProjectIdOrderByCreatedAtDescIdDesc(projectId);
+        List<RunStatus> runs = analysisRunRepository.findByClientRequestProjectIdOrderByCreatedAtDescIdDesc(projectId);
+        Map<Long, RunStatus> latestByRequest = new HashMap<>();
+        for (RunStatus run : runs) {
+            latestByRequest.putIfAbsent(run.clientRequestId(), run);
+        }
+
+        return new ClientRequestListResponse(requests.stream()
+                .map(request -> ClientRequestSummary.from(request, latestByRequest.get(request.getId())))
+                .toList()
+        );
+    }
+
 }
