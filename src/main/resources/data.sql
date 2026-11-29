@@ -8,12 +8,12 @@ INSERT INTO users (id, kakao_id, email, display_name, created_at, updated_at)
 SELECT 1, 900000000001, 'halfthon@example.com', '하프톤 테스트 사용자', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 WHERE NOT EXISTS (SELECT 1 FROM users WHERE id = 1);
 
-INSERT INTO projects (id, owner_id, name, client_name, status, created_at, updated_at)
+INSERT INTO projects (id, owner_id, name, client_name, created_at, updated_at)
 SELECT 1, 1, 'LUMEN 남성 향수 SNS 광고', 'LUMEN',
-       'ACTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+       CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 WHERE NOT EXISTS (SELECT 1 FROM projects WHERE id = 1);
 
-INSERT INTO criteria_versions (id, project_id, version_no, criteria_text, created_at, updated_at)
+INSERT INTO criteria_versions (id, project_id, version_no, source_text, created_at, updated_at)
 SELECT 1, 1, 1, '[영상]
 - 15초
 - 9:16 세로형

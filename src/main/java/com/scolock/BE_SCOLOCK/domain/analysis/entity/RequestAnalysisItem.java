@@ -1,6 +1,6 @@
 package com.scolock.BE_SCOLOCK.domain.analysis.entity;
 
-import com.scolock.BE_SCOLOCK.domain.analysis.enums.AnalysisClassification;
+import com.scolock.BE_SCOLOCK.domain.analysis.enums.RequestAnalysisClassification;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -20,19 +20,19 @@ import lombok.NoArgsConstructor;
 
 @Getter
 @Entity
-@Table(name = "analysis_items", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_analysis_items_order", columnNames = {"analysis_run_id", "item_order"})
+@Table(name = "request_analysis_items", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_request_analysis_items_order", columnNames = {"request_analysis_run_id", "item_order"})
 })
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class AnalysisItem {
+public class RequestAnalysisItem {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "analysis_run_id", nullable = false)
-    private AnalysisRun analysisRun;
+    @JoinColumn(name = "request_analysis_run_id", nullable = false)
+    private RequestAnalysisRun analysisRun;
 
     @Column(name = "item_order", nullable = false)
     private Integer itemOrder;
@@ -40,12 +40,12 @@ public class AnalysisItem {
     @Column(name = "title", nullable = false, columnDefinition = "text")
     private String title;
 
-    @Column(name = "request_excerpt", nullable = false, columnDefinition = "text")
+    @Column(name = "request_excerpt", columnDefinition = "text")
     private String requestExcerpt;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "classification", nullable = false)
-    private AnalysisClassification classification;
+    private RequestAnalysisClassification classification;
 
     @Column(name = "reason", nullable = false, columnDefinition = "text")
     private String reason;
@@ -53,16 +53,16 @@ public class AnalysisItem {
     @Column(name = "criteria_evidence", columnDefinition = "text")
     private String criteriaEvidence;
 
-    @Column(name = "suggested_question", columnDefinition = "text")
+    @Column(name = "suggested_question", nullable = false, columnDefinition = "text")
     private String suggestedQuestion;
 
     @Builder
-    public AnalysisItem(
-            AnalysisRun analysisRun,
+    public RequestAnalysisItem(
+            RequestAnalysisRun analysisRun,
             Integer itemOrder,
             String title,
             String requestExcerpt,
-            AnalysisClassification classification,
+            RequestAnalysisClassification classification,
             String reason,
             String criteriaEvidence,
             String suggestedQuestion

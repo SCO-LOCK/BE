@@ -2,14 +2,14 @@ package com.scolock.BE_SCOLOCK.domain.analysis.service;
 
 import com.scolock.BE_SCOLOCK.domain.analysis.dto.AnalysisResponse;
 import com.scolock.BE_SCOLOCK.domain.analysis.dto.CreateAnalysisResponse;
-import com.scolock.BE_SCOLOCK.domain.analysis.entity.AnalysisItem;
-import com.scolock.BE_SCOLOCK.domain.analysis.entity.AnalysisRun;
-import com.scolock.BE_SCOLOCK.domain.analysis.enums.AnalysisStatus;
+import com.scolock.BE_SCOLOCK.domain.analysis.entity.RequestAnalysisItem;
+import com.scolock.BE_SCOLOCK.domain.analysis.entity.RequestAnalysisRun;
 import com.scolock.BE_SCOLOCK.domain.analysis.repository.AnalysisItemRepository;
 import com.scolock.BE_SCOLOCK.domain.analysis.repository.AnalysisRunRepository;
 import com.scolock.BE_SCOLOCK.domain.analysis.service.AnalysisPersistenceService.AnalysisInput;
 import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
 import com.scolock.BE_SCOLOCK.global.apiPayload.code.status.ErrorStatus;
+import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
 import com.scolock.BE_SCOLOCK.global.exception.GeneralException;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -40,7 +40,7 @@ public class AnalysisService {
     @Transactional(readOnly = true)
     public AnalysisResponse getAnalysis(Long analysisId, Long userId) {
         // 분석 존재 확인(분석 실행 조회)
-        AnalysisRun run = analysisRunRepository.findById(analysisId)
+        RequestAnalysisRun run = analysisRunRepository.findById(analysisId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.ANALYSIS_NOT_FOUND));
 
         // 분석에 연결된 프로젝트의 소유권 확인
@@ -50,7 +50,7 @@ public class AnalysisService {
         }
 
         // 분석이 완료된 경우에만 분석 결과를 조회
-        List<AnalysisItem> items = run.getStatus() == AnalysisStatus.COMPLETED
+        List<RequestAnalysisItem> items = run.getStatus() == AiRunStatus.COMPLETED
                 ? analysisItemRepository.findAllByAnalysisRunIdOrderByItemOrderAsc(run.getId())
                 : List.of();
 

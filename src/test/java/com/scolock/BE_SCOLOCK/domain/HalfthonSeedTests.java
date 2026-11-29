@@ -31,7 +31,7 @@ class HalfthonSeedTests {
     void initializesLinkedFixturesAndPreservesDataOnRestart() {
         assertThat(jdbc.queryForObject("SELECT owner_id FROM projects WHERE id = 1", Long.class))
                 .isEqualTo(1L);
-        assertThat(jdbc.queryForObject("SELECT criteria_text FROM criteria_versions WHERE project_id = 1 AND version_no = 1", String.class))
+        assertThat(jdbc.queryForObject("SELECT source_text FROM criteria_versions WHERE project_id = 1 AND version_no = 1", String.class))
                 .contains("[영상]", "15초", "9:16", "Instagram Reels 광고", "[스토리 / 구성]",
                         "[분위기 / 스타일]", "[인물]", "검은 정장", "[제품 / 브랜드]",
                         "[카메라 / 연출]", "[레퍼런스]", "[원고]", "현재 확정된 원고 사용");
@@ -39,7 +39,7 @@ class HalfthonSeedTests {
                 .isEqualTo(8);
         assertThat(jdbc.queryForList("SELECT request_text FROM client_requests WHERE id IN (2, 3)", String.class))
                 .containsExactly("전체적으로 조금 더 트렌디하게 해주세요.", "전체적으로 조금 더 트렌디하게 해주세요.");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM analysis_runs", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM request_analysis_runs", Integer.class)).isZero();
 
         jdbc.update("UPDATE projects SET name = '테스트 중 수정한 프로젝트 이름' WHERE id = 1");
         var populator = new ResourceDatabasePopulator(new ClassPathResource("data.sql"));

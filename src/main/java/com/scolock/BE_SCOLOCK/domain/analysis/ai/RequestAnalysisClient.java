@@ -20,7 +20,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 @Component
 public class RequestAnalysisClient {
-    public static final String PROMPT_VERSION = "request-check-v2";
+    public static final String PROMPT_VERSION = "request-check-v3";
     private static final String SYSTEM_PROMPT = """
             당신은 제작자가 본제작 전에 클라이언트에게 확인할 중요한 사항을 찾는 보조자다.
             현재 합의된 제작 기준(existing_baseline)과 새 요청(new_request)을 비교하라.
@@ -44,7 +44,7 @@ public class RequestAnalysisClient {
             중요한 확인사항이 없으면 findings를 빈 배열로 반환하라.
             각 finding에 type, title, existing_baseline, request_excerpt, reason, suggested_question을 포함하라.
             existing_baseline은 관련 기존 기준의 원문 인용이며 해당 기준이 없으면 빈 문자열이다.
-            request_excerpt는 새 요청에 실제로 포함된 원문 일부를 그대로 인용하라.
+            request_excerpt는 새 요청에서 관련 문구를 그대로 인용하고, 인용할 문구가 없으면 null을 반환하라.
             title, reason, suggested_question은 한국어로 작성하고 질문은 클라이언트에게 정중하게 물을 초안이다.
             질문을 자동 발송하거나 합의된 사실처럼 표현하지 마라.
             """;
@@ -66,6 +66,8 @@ public class RequestAnalysisClient {
         this.timeout = timeout;
         var schema = mapper.readTree(converter.getJsonSchema());
         ((ObjectNode) schema.get("properties").get("findings")).put("maxItems", AnalysisResult.MAX_FINDINGS);
+        ObjectNode excerptSchema = (ObjectNode) schema.at("/properties/findings/items/properties/request_excerpt");
+        excerptSchema.putArray("type").add("string").add("null");
         this.outputSchema = mapper.writeValueAsString(schema);
     }
 
@@ -109,7 +111,8 @@ public class RequestAnalysisClient {
                 throw new IllegalArgumentException("Invalid findings");
             }
             for (var finding : result.findings()) {
-                if (!request.contains(finding.requestExcerpt())
+                String excerpt = finding.requestExcerpt();
+                if ((excerpt != null && (excerpt.isBlank() || !request.contains(excerpt)))
                         || (!finding.existingBaseline().isEmpty()
                         && (baseline == null || !baseline.contains(finding.existingBaseline())))) {
                     throw new IllegalArgumentException("Invalid source excerpt");

@@ -1,6 +1,6 @@
 package com.scolock.BE_SCOLOCK.domain.analysis.ai;
 
-import com.scolock.BE_SCOLOCK.domain.analysis.enums.AnalysisClassification;
+import com.scolock.BE_SCOLOCK.domain.analysis.enums.RequestAnalysisClassification;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.time.Duration;
@@ -55,6 +55,8 @@ class RequestAnalysisClientTests {
                 .containsExactlyInAnyOrder("type", "title", "existing_baseline", "request_excerpt",
                         "reason", "suggested_question");
         assertThat(schema.get("additionalProperties").asBoolean()).isFalse();
+        assertThat(mapper.treeToValue(findingSchema.at("/properties/request_excerpt/type"), String[].class))
+                .containsExactlyInAnyOrder("string", "null");
         assertThat(findingSchema.get("additionalProperties").asBoolean()).isFalse();
     }
 
@@ -65,6 +67,16 @@ class RequestAnalysisClientTests {
                 "request_excerpt":"색상 변경","reason":"색상 값 누락","suggested_question":"어떤 색상인가요?"}]}
                 """, "stop");
         assertThat(client.analyze(null, "색상 변경").findings()).hasSize(1);
+    }
+
+    @Test
+    void acceptsFindingWithoutRequestExcerpt() {
+        respond("""
+                {"findings":[{"type":"MISSING_INFO","title":"색상 확인","existing_baseline":"",
+                "request_excerpt":null,"reason":"색상 값 누락","suggested_question":"어떤 색상인가요?"}]}
+                """, "stop");
+        assertThat(client.analyze(null, "변경 부탁드립니다").findings()).singleElement()
+                .satisfies(finding -> assertThat(finding.requestExcerpt()).isNull());
     }
 
     @Test
@@ -102,8 +114,8 @@ class RequestAnalysisClientTests {
     }
 
     @ParameterizedTest
-    @EnumSource(AnalysisClassification.class)
-    void acceptsEveryClassification(AnalysisClassification classification) {
+    @EnumSource(RequestAnalysisClassification.class)
+    void acceptsEveryClassification(RequestAnalysisClassification classification) {
         respond("""
                 {"findings":[{"type":"%s","title":"확인 필요","existing_baseline":"기준",
                 "request_excerpt":"요청","reason":"확인이 필요함","suggested_question":"확인해 주시겠어요?"}]}

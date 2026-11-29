@@ -1,7 +1,7 @@
 package com.scolock.BE_SCOLOCK.domain.analysis.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.scolock.BE_SCOLOCK.domain.analysis.enums.AnalysisClassification;
+import com.scolock.BE_SCOLOCK.domain.analysis.enums.RequestAnalysisClassification;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -14,10 +14,10 @@ public record AnalysisResult(
     public static final int MAX_FINDINGS = 3;
 
     public record Finding(
-            @NotNull AnalysisClassification type,
+            @NotNull RequestAnalysisClassification type,
             @NotBlank String title,
             @JsonProperty(value = "existing_baseline", required = true) @NotNull String existingBaseline,
-            @JsonProperty(value = "request_excerpt", required = true) @NotBlank String requestExcerpt,
+            @JsonProperty(value = "request_excerpt", required = true) String requestExcerpt,
             @NotBlank String reason,
             @JsonProperty(value = "suggested_question", required = true) @NotBlank String suggestedQuestion
     ) {

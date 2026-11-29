@@ -3,15 +3,15 @@ package com.scolock.BE_SCOLOCK.domain.analysis;
 import com.scolock.BE_SCOLOCK.domain.analysis.ai.RequestAnalysisClient;
 import com.scolock.BE_SCOLOCK.domain.analysis.service.AnalysisWorker;
 import com.scolock.BE_SCOLOCK.domain.analysis.service.AnalysisPersistenceService;
+import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
 import org.springframework.core.task.TaskRejectedException;
 import com.scolock.BE_SCOLOCK.domain.analysis.dto.AnalysisResult;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import static org.mockito.Mockito.*;
 import com.jayway.jsonpath.JsonPath;
-import com.scolock.BE_SCOLOCK.domain.analysis.entity.AnalysisRun;
+import com.scolock.BE_SCOLOCK.domain.analysis.entity.RequestAnalysisRun;
 import com.scolock.BE_SCOLOCK.domain.analysis.repository.AnalysisItemRepository;
-import com.scolock.BE_SCOLOCK.domain.analysis.enums.AnalysisStatus;
-import com.scolock.BE_SCOLOCK.domain.analysis.enums.AnalysisClassification;
+import com.scolock.BE_SCOLOCK.domain.analysis.enums.RequestAnalysisClassification;
 import com.scolock.BE_SCOLOCK.domain.analysis.repository.AnalysisRunRepository;
 import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaVersion;
 import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
@@ -33,6 +33,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -68,7 +69,7 @@ class AnalysisApiTests {
         when(aiClient.modelName()).thenReturn("test-model");
         project = createProject(1L);
         request = ClientRequest.builder().project(project).requestText("버튼 색상 변경").build();
-        criteria = CriteriaVersion.builder().project(project).versionNo(1).criteriaText("제작 기준").build();
+        criteria = CriteriaVersion.builder().project(project).versionNo(1).sourceText("제작 기준").build();
         entityManager.persist(request);
         entityManager.persist(criteria);
         entityManager.flush();
@@ -85,10 +86,10 @@ class AnalysisApiTests {
         Number id = JsonPath.read(response, "$.data.analysisId");
         entityManager.flush();
         entityManager.clear();
-        AnalysisRun saved = analysisRunRepository.findById(id.longValue()).orElseThrow();
+        RequestAnalysisRun saved = analysisRunRepository.findById(id.longValue()).orElseThrow();
         assertThat(saved.getClientRequest().getId()).isEqualTo(request.getId());
         assertThat(saved.getCriteriaVersion().getId()).isEqualTo(criteria.getId());
-        assertThat(saved.getStatus()).isEqualTo(AnalysisStatus.PENDING);
+        assertThat(saved.getStatus()).isEqualTo(AiRunStatus.PENDING);
         assertThat(saved.getCreatedAt()).isNotNull();
         assertThat(saved.getResultJson()).isNull();
         verify(analysisWorker).analyze(new AnalysisPersistenceService.AnalysisInput(
@@ -104,24 +105,24 @@ class AnalysisApiTests {
         var input = persistence.start(project.getId(), request.getId(), 1L);
         entityManager.flush();
         entityManager.clear();
-        AnalysisRun pending = analysisRunRepository.findById(input.analysisId()).orElseThrow();
-        assertThat(pending.getStatus()).isEqualTo(AnalysisStatus.PENDING);
+        RequestAnalysisRun pending = analysisRunRepository.findById(input.analysisId()).orElseThrow();
+        assertThat(pending.getStatus()).isEqualTo(AiRunStatus.PENDING);
         assertThat(pending.getStartedAt()).isNull();
 
         persistence.markProcessing(input.analysisId());
         entityManager.flush();
         entityManager.clear();
 
-        AnalysisRun processing = analysisRunRepository.findById(input.analysisId()).orElseThrow();
-        assertThat(processing.getStatus()).isEqualTo(AnalysisStatus.PROCESSING);
+        RequestAnalysisRun processing = analysisRunRepository.findById(input.analysisId()).orElseThrow();
+        assertThat(processing.getStatus()).isEqualTo(AiRunStatus.PROCESSING);
         assertThat(processing.getStartedAt()).isNotNull();
         assertThat(processing.getFinishedAt()).isNull();
     }
 
     @Test
     void selectsHighestVersionWithinProjectRegardlessOfInsertionOrder() throws Exception {
-        CriteriaVersion latest = CriteriaVersion.builder().project(project).versionNo(3).criteriaText("최신 기준").build();
-        CriteriaVersion older = CriteriaVersion.builder().project(project).versionNo(2).criteriaText("이전 기준").build();
+        CriteriaVersion latest = CriteriaVersion.builder().project(project).versionNo(3).sourceText("최신 기준").build();
+        CriteriaVersion older = CriteriaVersion.builder().project(project).versionNo(2).sourceText("이전 기준").build();
         CriteriaVersion other = CriteriaVersion.builder().project(createProject(1L)).versionNo(10).build();
         entityManager.persist(latest);
         entityManager.persist(older);
@@ -133,7 +134,7 @@ class AnalysisApiTests {
         Number id = JsonPath.read(response, "$.data.analysisId");
         entityManager.flush();
         entityManager.clear();
-        AnalysisRun saved = analysisRunRepository.findById(id.longValue()).orElseThrow();
+        RequestAnalysisRun saved = analysisRunRepository.findById(id.longValue()).orElseThrow();
         assertThat(saved.getCriteriaVersion().getId()).isEqualTo(latest.getId());
     }
 
@@ -196,8 +197,8 @@ class AnalysisApiTests {
         Number failedId = JsonPath.read(failureBody, "$.data.analysisId");
         persistence.markProcessing(failedId.longValue());
         persistence.fail(failedId.longValue(), "AI_TIMEOUT", "시간 초과");
-        AnalysisRun failed = analysisRunRepository.findById(failedId.longValue()).orElseThrow();
-        assertThat(failed.getStatus()).isEqualTo(AnalysisStatus.FAILED);
+        RequestAnalysisRun failed = analysisRunRepository.findById(failedId.longValue()).orElseThrow();
+        assertThat(failed.getStatus()).isEqualTo(AiRunStatus.FAILED);
         assertThat(failed.getErrorCode()).isEqualTo("AI_TIMEOUT");
         assertThat(failed.getErrorMessage()).isEqualTo("시간 초과");
         assertThat(request.getRequestText()).isEqualTo("버튼 색상 변경");
@@ -208,11 +209,11 @@ class AnalysisApiTests {
 
     @Test
     void persistsFindingsAndReturnsOnlyId() throws Exception {
-        var finding = new AnalysisResult.Finding(AnalysisClassification.MISSING_INFO,
+        var finding = new AnalysisResult.Finding(RequestAnalysisClassification.MISSING_INFO,
                 "색상 확인", "제작 기준", "버튼 색상 변경", "색상 값이 없습니다.", "어떤 색상으로 변경할까요?");
 
-        var secondFinding = new AnalysisResult.Finding(AnalysisClassification.TECH_CHECK,
-                "구현 확인", "", "애니메이션 추가", "구현 가능 여부 확인이 필요합니다.", "지원 환경은 무엇인가요?");
+        var secondFinding = new AnalysisResult.Finding(RequestAnalysisClassification.TECH_CHECK,
+                "구현 확인", "", null, "구현 가능 여부 확인이 필요합니다.", "지원 환경은 무엇인가요?");
 
         String body = submit(project.getId(), request.getId()).andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.data.analysisId").isNumber())
@@ -225,8 +226,8 @@ class AnalysisApiTests {
         persistence.complete(id.longValue(), new AnalysisResult(java.util.List.of(finding, secondFinding)), "test-model");
         entityManager.flush();
         entityManager.clear();
-        AnalysisRun saved = analysisRunRepository.findById(id.longValue()).orElseThrow();
-        assertThat(saved.getStatus()).isEqualTo(AnalysisStatus.COMPLETED);
+        RequestAnalysisRun saved = analysisRunRepository.findById(id.longValue()).orElseThrow();
+        assertThat(saved.getStatus()).isEqualTo(AiRunStatus.COMPLETED);
         var result = JsonPath.parse(saved.getResultJson());
         assertThat(result.<String>read("$.findings[0].type")).isEqualTo("MISSING_INFO");
         assertThat(result.<String>read("$.findings[0].suggested_question"))
@@ -234,6 +235,11 @@ class AnalysisApiTests {
         assertThat(result.<java.util.List<?>>read("$.findings")).hasSize(2);
         var items = analysisItemRepository.findAllByAnalysisRunIdOrderByItemOrderAsc(id.longValue());
         assertThat(items).hasSize(2);
+        mockMvc.perform(get("/analyses/{analysisId}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].requestExcerpt").value(finding.requestExcerpt()))
+                .andExpect(jsonPath("$.data.items[1].requestExcerpt").value(""))
+                .andExpect(jsonPath("$.data.items[1].suggestedQuestion").value(secondFinding.suggestedQuestion()));
         var expected = java.util.List.of(finding, secondFinding);
         for (int index = 0; index < expected.size(); index++) {
             var item = items.get(index);
@@ -258,7 +264,7 @@ class AnalysisApiTests {
         entityManager.clear();
 
         var saved = analysisRunRepository.findById(input.analysisId()).orElseThrow();
-        assertThat(saved.getStatus()).isEqualTo(AnalysisStatus.COMPLETED);
+        assertThat(saved.getStatus()).isEqualTo(AiRunStatus.COMPLETED);
         assertThat(JsonPath.parse(saved.getResultJson()).<java.util.List<?>>read("$.findings")).isEmpty();
         assertThat(analysisItemRepository.findAllByAnalysisRunIdOrderByItemOrderAsc(input.analysisId())).isEmpty();
     }
@@ -279,9 +285,9 @@ class AnalysisApiTests {
         persistence.complete(input.analysisId(), new AnalysisResult(java.util.List.of()), "test-model");
         if (hasNewCriteriaAndFailedHistory) {
             entityManager.persist(CriteriaVersion.builder().project(project).versionNo(2)
-                    .criteriaText("변경된 제작 기준").build());
-            analysisRunRepository.save(AnalysisRun.builder().clientRequest(request).criteriaVersion(criteria)
-                    .status(AnalysisStatus.FAILED).build());
+                    .sourceText("변경된 제작 기준").build());
+            analysisRunRepository.save(RequestAnalysisRun.builder().clientRequest(request).criteriaVersion(criteria)
+                    .status(AiRunStatus.FAILED).build());
         }
         entityManager.flush();
         long countBefore = analysisRunRepository.count();
@@ -296,9 +302,9 @@ class AnalysisApiTests {
     }
 
     @ParameterizedTest
-    @EnumSource(value = AnalysisStatus.class, names = {"PENDING", "PROCESSING"})
-    void rejectsDuplicateInProgressAnalysis(AnalysisStatus analysisStatus) throws Exception {
-        analysisRunRepository.save(AnalysisRun.builder().clientRequest(request).criteriaVersion(criteria)
+    @EnumSource(value = AiRunStatus.class, names = {"PENDING", "PROCESSING"})
+    void rejectsDuplicateInProgressAnalysis(AiRunStatus analysisStatus) throws Exception {
+        analysisRunRepository.save(RequestAnalysisRun.builder().clientRequest(request).criteriaVersion(criteria)
                 .status(analysisStatus).build());
         submit(project.getId(), request.getId()).andExpect(status().isConflict());
         verify(aiClient, never()).analyze(any(), any());
@@ -308,8 +314,8 @@ class AnalysisApiTests {
     void marksRejectedTaskFailedAndAllowsRetry() throws Exception {
         doThrow(new TaskRejectedException("full")).doNothing().when(analysisWorker).analyze(any());
         submit(project.getId(), request.getId()).andExpect(status().isServiceUnavailable());
-        AnalysisRun failed = analysisRunRepository.findAll().getFirst();
-        assertThat(failed.getStatus()).isEqualTo(AnalysisStatus.FAILED);
+        RequestAnalysisRun failed = analysisRunRepository.findAll().getFirst();
+        assertThat(failed.getStatus()).isEqualTo(AiRunStatus.FAILED);
         assertThat(failed.getErrorCode()).isEqualTo("ANALYSIS_UNAVAILABLE");
         assertThat(failed.getStartedAt()).isNull();
         assertThat(failed.getFinishedAt()).isNotNull();

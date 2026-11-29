@@ -52,7 +52,7 @@ public class ProjectService {
                 CriteriaVersion.builder()
                         .project(project)
                         .versionNo(1) // 기본적으로 1
-                        .criteriaText(input.criteriaText()) // 텍스트로 작성된 제작 기준을 사용.
+                        .sourceText(input.criteriaText()) // 텍스트로 작성된 제작 기준을 사용.
                         .build()
         );
 
