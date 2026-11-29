@@ -33,7 +33,7 @@ import org.hibernate.type.SqlTypes;
         @Index(name = "idx_request_analysis_status_created", columnList = "status, created_at")
 })
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class AnalysisRun extends BaseEntity {
+public class RequestAnalysisRun extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -97,7 +97,7 @@ public class AnalysisRun extends BaseEntity {
     }
 
     @Builder
-    public AnalysisRun(
+    public RequestAnalysisRun(
             ClientRequest clientRequest,
             CriteriaVersion criteriaVersion,
             AiRunStatus status,

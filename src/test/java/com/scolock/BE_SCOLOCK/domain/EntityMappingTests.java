@@ -1,7 +1,7 @@
 package com.scolock.BE_SCOLOCK.domain;
 
-import com.scolock.BE_SCOLOCK.domain.analysis.entity.AnalysisItem;
-import com.scolock.BE_SCOLOCK.domain.analysis.entity.AnalysisRun;
+import com.scolock.BE_SCOLOCK.domain.analysis.entity.RequestAnalysisItem;
+import com.scolock.BE_SCOLOCK.domain.analysis.entity.RequestAnalysisRun;
 import com.scolock.BE_SCOLOCK.domain.analysis.enums.RequestAnalysisClassification;
 import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaExtractionRun;
 import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaFile;
@@ -44,17 +44,17 @@ class EntityMappingTests {
         ClientRequest request = persist(ClientRequest.builder()
                 .project(project).requestText("수정 요청").build());
         String json = "{\"summary\":\"검토 필요\",\"count\":1}";
-        AnalysisRun run = persist(AnalysisRun.builder().clientRequest(request)
+        RequestAnalysisRun run = persist(RequestAnalysisRun.builder().clientRequest(request)
                 .criteriaVersion(version).resultJson(json).build());
-        AnalysisItem item = persist(AnalysisItem.builder().analysisRun(run).itemOrder(1)
+        RequestAnalysisItem item = persist(RequestAnalysisItem.builder().analysisRun(run).itemOrder(1)
                 .title("제작 정보 확인")
                 .suggestedQuestion("어떤 정보가 필요한가요?").classification(RequestAnalysisClassification.MISSING_INFO)
                 .reason("제작 반영에 필요한 정보 확인 필요").build());
         entityManager.flush();
         entityManager.clear();
 
-        AnalysisItem loaded = entityManager.find(AnalysisItem.class, item.getId());
-        AnalysisRun loadedRun = loaded.getAnalysisRun();
+        RequestAnalysisItem loaded = entityManager.find(RequestAnalysisItem.class, item.getId());
+        RequestAnalysisRun loadedRun = loaded.getAnalysisRun();
         assertThat(loaded.getRequestExcerpt()).isNull();
         assertThat(loaded.getTitle()).isEqualTo("제작 정보 확인");
         assertThat(loaded.getClassification()).isEqualTo(RequestAnalysisClassification.MISSING_INFO);
@@ -130,7 +130,7 @@ class EntityMappingTests {
         Project project = persist(Project.builder().owner(user).name("프로젝트").build());
         CriteriaVersion version = persist(CriteriaVersion.builder().project(project).versionNo(1).build());
         ClientRequest request = persist(ClientRequest.builder().project(project).requestText("요청").build());
-        AnalysisRun run = persist(AnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
+        RequestAnalysisRun run = persist(RequestAnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
         entityManager.flush();
         entityManager.clear();
 
@@ -167,8 +167,8 @@ class EntityMappingTests {
         Project project = persist(Project.builder().owner(user).name("프로젝트").build());
         CriteriaVersion version = persist(CriteriaVersion.builder().project(project).versionNo(1).build());
         ClientRequest request = persist(ClientRequest.builder().project(project).requestText("요청").build());
-        AnalysisRun run = persist(AnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
-        AnalysisItem item = persist(AnalysisItem.builder().analysisRun(run).itemOrder(1)
+        RequestAnalysisRun run = persist(RequestAnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
+        RequestAnalysisItem item = persist(RequestAnalysisItem.builder().analysisRun(run).itemOrder(1)
                 .title("색상 확인").classification(RequestAnalysisClassification.MISSING_INFO)
                 .reason("색상 값 누락").suggestedQuestion("어떤 색상인가요?").build());
         entityManager.flush();
@@ -186,12 +186,12 @@ class EntityMappingTests {
         Project project = persist(Project.builder().owner(user).name("프로젝트").build());
         CriteriaVersion version = persist(CriteriaVersion.builder().project(project).versionNo(1).build());
         ClientRequest request = persist(ClientRequest.builder().project(project).requestText("요청").build());
-        AnalysisRun run = persist(AnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
-        persist(AnalysisItem.builder().analysisRun(run).itemOrder(1).requestExcerpt("요청")
+        RequestAnalysisRun run = persist(RequestAnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
+        persist(RequestAnalysisItem.builder().analysisRun(run).itemOrder(1).requestExcerpt("요청")
                 .title("요청 의미 확인").suggestedQuestion("어떤 의미인가요?")
                 .classification(RequestAnalysisClassification.AMBIGUOUS).reason("요청 해석 확인 필요").build());
         assertThatThrownBy(() -> {
-            persist(AnalysisItem.builder().analysisRun(run).itemOrder(1).requestExcerpt("요청")
+            persist(RequestAnalysisItem.builder().analysisRun(run).itemOrder(1).requestExcerpt("요청")
                     .title("제작 기준 변경 확인").suggestedQuestion("기준을 변경할까요?")
                     .classification(RequestAnalysisClassification.BASELINE_CHANGE).reason("기존 제작 기준 변경 가능성").build());
             entityManager.flush();

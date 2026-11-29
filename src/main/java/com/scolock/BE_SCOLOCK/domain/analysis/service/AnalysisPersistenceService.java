@@ -2,8 +2,8 @@ package com.scolock.BE_SCOLOCK.domain.analysis.service;
 
 import com.scolock.BE_SCOLOCK.domain.analysis.ai.RequestAnalysisClient;
 import com.scolock.BE_SCOLOCK.domain.analysis.dto.AnalysisResult;
-import com.scolock.BE_SCOLOCK.domain.analysis.entity.AnalysisItem;
-import com.scolock.BE_SCOLOCK.domain.analysis.entity.AnalysisRun;
+import com.scolock.BE_SCOLOCK.domain.analysis.entity.RequestAnalysisItem;
+import com.scolock.BE_SCOLOCK.domain.analysis.entity.RequestAnalysisRun;
 import com.scolock.BE_SCOLOCK.domain.analysis.repository.AnalysisRunRepository;
 import com.scolock.BE_SCOLOCK.domain.analysis.repository.AnalysisItemRepository;
 import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaVersion;
@@ -34,7 +34,7 @@ public class AnalysisPersistenceService {
     private final AnalysisRunRepository analysisRunRepository;
     private final AnalysisItemRepository analysisItemRepository;
 
-    public AnalysisRun getAnalysisRunById(Long id) {
+    public RequestAnalysisRun getAnalysisRunById(Long id) {
         return analysisRunRepository.findById(id)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.ANALYSIS_NOT_FOUND));
     }
@@ -60,7 +60,7 @@ public class AnalysisPersistenceService {
         }
         CriteriaVersion criteriaVersion = criteriaVersionService.getLatestCriteriaVersionByProjectId(projectId);
 
-        AnalysisRun analysis = AnalysisRun.builder()
+        RequestAnalysisRun analysis = RequestAnalysisRun.builder()
                 .clientRequest(request)
                 .criteriaVersion(criteriaVersion)
                 .status(AiRunStatus.PENDING)
@@ -72,17 +72,17 @@ public class AnalysisPersistenceService {
 
     @Transactional
     public void markProcessing(Long id) {
-        AnalysisRun run = getAnalysisRunById(id);
+        RequestAnalysisRun run = getAnalysisRunById(id);
         run.startProcessing();
     }
 
     @Transactional
     public void complete(Long id, AnalysisResult result, String model) {
-        AnalysisRun run = getAnalysisRunById(id);
-        List<AnalysisItem> items = IntStream.range(0, result.findings().size())
+        RequestAnalysisRun run = getAnalysisRunById(id);
+        List<RequestAnalysisItem> items = IntStream.range(0, result.findings().size())
                 .mapToObj(index -> {
                     AnalysisResult.Finding finding = result.findings().get(index);
-                    return AnalysisItem.builder()
+                    return RequestAnalysisItem.builder()
                             .analysisRun(run)
                             .itemOrder(index + 1)
                             .title(finding.title())
@@ -100,7 +100,7 @@ public class AnalysisPersistenceService {
 
     @Transactional
     public void fail(Long id, String code, String message) {
-        AnalysisRun run = getAnalysisRunById(id);
+        RequestAnalysisRun run = getAnalysisRunById(id);
         run.fail(code, message);
     }
 

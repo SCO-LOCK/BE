@@ -24,7 +24,7 @@ import lombok.NoArgsConstructor;
         @UniqueConstraint(name = "uk_request_analysis_items_order", columnNames = {"request_analysis_run_id", "item_order"})
 })
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class AnalysisItem {
+public class RequestAnalysisItem {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -32,7 +32,7 @@ public class AnalysisItem {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "request_analysis_run_id", nullable = false)
-    private AnalysisRun analysisRun;
+    private RequestAnalysisRun analysisRun;
 
     @Column(name = "item_order", nullable = false)
     private Integer itemOrder;
@@ -57,8 +57,8 @@ public class AnalysisItem {
     private String suggestedQuestion;
 
     @Builder
-    public AnalysisItem(
-            AnalysisRun analysisRun,
+    public RequestAnalysisItem(
+            RequestAnalysisRun analysisRun,
             Integer itemOrder,
             String title,
             String requestExcerpt,

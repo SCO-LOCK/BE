@@ -1,7 +1,7 @@
 package com.scolock.BE_SCOLOCK.domain.analysis.dto;
 
-import com.scolock.BE_SCOLOCK.domain.analysis.entity.AnalysisItem;
-import com.scolock.BE_SCOLOCK.domain.analysis.entity.AnalysisRun;
+import com.scolock.BE_SCOLOCK.domain.analysis.entity.RequestAnalysisItem;
+import com.scolock.BE_SCOLOCK.domain.analysis.entity.RequestAnalysisRun;
 import com.scolock.BE_SCOLOCK.domain.analysis.enums.RequestAnalysisClassification;
 import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -26,8 +26,8 @@ public record AnalysisResponse(
 ) {
 
     public static AnalysisResponse from(
-            AnalysisRun run,
-            List<AnalysisItem> analysisItems
+            RequestAnalysisRun run,
+            List<RequestAnalysisItem> analysisItems
     ) {
         // 성공과 실패 상태를 나누었음.
         boolean completed = run.getStatus() == AiRunStatus.COMPLETED;
@@ -35,7 +35,7 @@ public record AnalysisResponse(
 
         List<ItemResponse> items = completed
                 ? analysisItems.stream()
-                .sorted(Comparator.comparing(AnalysisItem::getItemOrder))
+                .sorted(Comparator.comparing(RequestAnalysisItem::getItemOrder))
                 .map(ItemResponse::from)
                 .toList()
                 : List.of();
@@ -70,7 +70,7 @@ public record AnalysisResponse(
             String suggestedQuestion
     ) {
 
-        public static ItemResponse from(AnalysisItem item) {
+        public static ItemResponse from(RequestAnalysisItem item) {
             return new ItemResponse(
                     item.getId(),
                     item.getItemOrder(),
