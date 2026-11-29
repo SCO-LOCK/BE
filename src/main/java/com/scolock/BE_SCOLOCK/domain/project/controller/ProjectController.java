@@ -2,6 +2,7 @@ package com.scolock.BE_SCOLOCK.domain.project.controller;
 
 import com.scolock.BE_SCOLOCK.domain.project.dto.CreateProjectRequest;
 import com.scolock.BE_SCOLOCK.domain.project.dto.CreateProjectResponse;
+import com.scolock.BE_SCOLOCK.domain.project.dto.ProjectListResponse;
 import com.scolock.BE_SCOLOCK.domain.project.service.ProjectService;
 import com.scolock.BE_SCOLOCK.global.apiPayload.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -11,8 +12,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -59,5 +62,13 @@ public class ProjectController {
             @Valid @RequestBody CreateProjectRequest input) {
         return ApiResponse.onCreated(
                 projectService.create(TEMPORARY_USER_ID, input));
+    }
+
+    @Operation(summary = "내 프로젝트 목록 조회",
+            description = "제작 기준 분석이 완료된 프로젝트만 저장되어 반환됩니다.")
+    @GetMapping
+    public ApiResponse<List<ProjectListResponse>> list() {
+        return ApiResponse.onSuccess(
+                projectService.getMyProjects(TEMPORARY_USER_ID));
     }
 }

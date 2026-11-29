@@ -4,12 +4,15 @@ import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaVersion;
 import com.scolock.BE_SCOLOCK.domain.criteria.repository.CriteriaVersionRepository;
 import com.scolock.BE_SCOLOCK.domain.project.dto.CreateProjectRequest;
 import com.scolock.BE_SCOLOCK.domain.project.dto.CreateProjectResponse;
+import com.scolock.BE_SCOLOCK.domain.project.dto.ProjectListResponse;
 import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
 import com.scolock.BE_SCOLOCK.domain.project.repository.ProjectRepository;
 import com.scolock.BE_SCOLOCK.domain.user.entity.User;
 import com.scolock.BE_SCOLOCK.domain.user.repository.UserRepository;
 import com.scolock.BE_SCOLOCK.global.apiPayload.code.status.ErrorStatus;
+import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
 import com.scolock.BE_SCOLOCK.global.exception.GeneralException;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -65,5 +68,25 @@ public class ProjectService {
         );
 
         return new CreateProjectResponse(project.getId(), version.getId());
+    }
+
+    public List<ProjectListResponse> getMyProjects(Long userId) {
+        return projectRepository
+                .findAllByOwnerAndExtractionStatus(userId, AiRunStatus.COMPLETED)
+                .stream()
+                .map(project -> {
+                    CriteriaVersion version = criteriaVersionRepository
+                            .findFirstByProjectIdOrderByVersionNoDesc(project.getId())
+                            .orElseThrow(() ->
+                                    new GeneralException(ErrorStatus.CRITERIA_VERSION_NOT_FOUND));
+
+                    return new ProjectListResponse(
+                            project.getId(),
+                            project.getName(),
+                            project.getClientName(),
+                            version.getStatus(),
+                            project.getCreatedAt());
+                })
+                .toList();
     }
 }
