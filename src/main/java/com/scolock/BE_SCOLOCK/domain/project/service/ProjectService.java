@@ -29,6 +29,14 @@ public class ProjectService {
                 .orElseThrow(() -> new GeneralException(ErrorStatus.PROJECT_NOT_FOUND));
     }
 
+    public Project getOwnedProject(Long projectId, Long userId) {
+        Project project = getProjectById(projectId);
+        if (!project.getOwner().getId().equals(userId)) {
+            throw new GeneralException(ErrorStatus.FORBIDDEN);
+        }
+        return project;
+    }
+
     @Transactional
     public CreateProjectResponse create(Long userId, CreateProjectRequest input) {
         boolean hasText = StringUtils.hasText(input.criteriaText());
