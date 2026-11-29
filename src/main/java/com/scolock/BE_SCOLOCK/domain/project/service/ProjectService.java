@@ -1,9 +1,12 @@
 package com.scolock.BE_SCOLOCK.domain.project.service;
 
 import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaVersion;
+import com.scolock.BE_SCOLOCK.domain.criteria.enums.CriteriaVersionStatus;
 import com.scolock.BE_SCOLOCK.domain.criteria.repository.CriteriaVersionRepository;
+import com.scolock.BE_SCOLOCK.domain.criteria.service.CriteriaVersionService;
 import com.scolock.BE_SCOLOCK.domain.project.dto.CreateProjectRequest;
 import com.scolock.BE_SCOLOCK.domain.project.dto.CreateProjectResponse;
+import com.scolock.BE_SCOLOCK.domain.project.dto.ProjectDetailResponse;
 import com.scolock.BE_SCOLOCK.domain.project.dto.ProjectListResponse;
 import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
 import com.scolock.BE_SCOLOCK.domain.project.repository.ProjectRepository;
@@ -26,6 +29,7 @@ public class ProjectService {
     private final ProjectRepository projectRepository;
     private final UserRepository userRepository;
     private final CriteriaVersionRepository criteriaVersionRepository;
+    private final CriteriaVersionService criteriaVersionService;
 
     public Project getProjectById(Long projectId) {
         return projectRepository.findById(projectId)
@@ -38,6 +42,15 @@ public class ProjectService {
             throw new GeneralException(ErrorStatus.FORBIDDEN);
         }
         return project;
+    }
+
+    public ProjectDetailResponse getProjectDetail(Long projectId, Long userId) {
+        Project project = getOwnedProject(projectId, userId);
+        CriteriaVersion version = criteriaVersionService.getLatestCriteriaVersionByProjectId(projectId);
+        if (version.getStatus() != CriteriaVersionStatus.CONFIRMED) {
+            throw new GeneralException(ErrorStatus.CRITERIA_VERSION_NOT_CONFIRMED);
+        }
+        return new ProjectDetailResponse(project.getName(), project.getClientName());
     }
 
     @Transactional
@@ -70,6 +83,7 @@ public class ProjectService {
         return new CreateProjectResponse(project.getId(), version.getId());
     }
 
+    // 내 프로젝트 목록 조회 (현재 AI 제작 기준 분석이 완료된 프로젝트만 조회 가능합니다.)
     public List<ProjectListResponse> getMyProjects(Long userId) {
         return projectRepository
                 .findAllByOwnerAndExtractionStatus(userId, AiRunStatus.COMPLETED)

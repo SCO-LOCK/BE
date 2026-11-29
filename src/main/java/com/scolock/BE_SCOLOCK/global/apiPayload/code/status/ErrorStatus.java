@@ -30,6 +30,7 @@ public enum ErrorStatus implements BaseErrorCode {
 
     // CRITERIA
     CRITERIA_VERSION_NOT_FOUND(HttpStatus.NOT_FOUND, "CRITERIA404", "제작 기준 버전을 찾을 수 없습니다."),
+    CRITERIA_VERSION_NOT_CONFIRMED(HttpStatus.CONFLICT, "CRITERIA409", "제작 기준이 확정되지 않았습니다."),
 
     // ANALYSIS
     ANALYSIS_NOT_FOUND(HttpStatus.NOT_FOUND, "ANALYSIS404", "분석을 찾을 수 없습니다."),
