@@ -7,7 +7,7 @@ import com.scolock.BE_SCOLOCK.domain.criteria.service.CriteriaVersionService;
 import com.scolock.BE_SCOLOCK.domain.project.dto.CreateProjectRequest;
 import com.scolock.BE_SCOLOCK.domain.project.dto.CreateProjectResponse;
 import com.scolock.BE_SCOLOCK.domain.project.dto.ProjectDetailResponse;
-import com.scolock.BE_SCOLOCK.domain.project.dto.ProjectListResponse;
+import com.scolock.BE_SCOLOCK.domain.project.dto.ProjectList;
 import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
 import com.scolock.BE_SCOLOCK.domain.project.repository.ProjectRepository;
 import com.scolock.BE_SCOLOCK.domain.user.entity.User;
@@ -84,11 +84,11 @@ public class ProjectService {
     }
 
     // 내 프로젝트 목록 조회 (현재 AI 제작 기준 분석이 완료된 프로젝트만 조회 가능합니다.)
-    public List<ProjectListResponse> getMyProjects(Long userId) {
+    public List<ProjectList> getMyProjects(Long userId) {
         return projectRepository
                 .findLatestCriteriaVersionsByOwnerAndExtractionStatus(userId, AiRunStatus.COMPLETED)
                 .stream()
-                .map(version -> ProjectListResponse.from(version.getProject(), version.getStatus()))
+                .map(version -> ProjectList.from(version.getProject(), version.getStatus()))
                 .toList();
     }
 }

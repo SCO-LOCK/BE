@@ -14,7 +14,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -70,9 +69,9 @@ public class ProjectController {
     @Operation(summary = "내 프로젝트 목록 조회",
             description = "내 프로젝트별로 분석이 완료된 제작 기준 중 최신 버전의 상태를 반환합니다.")
     @GetMapping
-    public ApiResponse<List<ProjectListResponse>> list() {
+    public ApiResponse<ProjectListResponse> list() {
         return ApiResponse.onSuccess(
-                projectService.getMyProjects(TEMPORARY_USER_ID));
+                new ProjectListResponse(projectService.getMyProjects(TEMPORARY_USER_ID)));
     }
 
     @Operation(summary = "내 프로젝트 세부내용 조회",
