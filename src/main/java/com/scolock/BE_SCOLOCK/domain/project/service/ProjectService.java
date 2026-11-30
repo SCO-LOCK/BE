@@ -50,7 +50,7 @@ public class ProjectService {
         if (version.getStatus() != CriteriaVersionStatus.CONFIRMED) {
             throw new GeneralException(ErrorStatus.CRITERIA_VERSION_NOT_CONFIRMED);
         }
-        return new ProjectDetailResponse(project.getName(), project.getClientName());
+        return ProjectDetailResponse.from(project);
     }
 
     @Transactional
@@ -94,12 +94,7 @@ public class ProjectService {
                             .orElseThrow(() ->
                                     new GeneralException(ErrorStatus.CRITERIA_VERSION_NOT_FOUND));
 
-                    return new ProjectListResponse(
-                            project.getId(),
-                            project.getName(),
-                            project.getClientName(),
-                            version.getStatus(),
-                            project.getCreatedAt());
+                    return ProjectListResponse.from(project, version.getStatus());
                 })
                 .toList();
     }

@@ -1,6 +1,7 @@
 package com.scolock.BE_SCOLOCK.domain.project.dto;
 
 import com.scolock.BE_SCOLOCK.domain.criteria.enums.CriteriaVersionStatus;
+import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 
@@ -17,5 +18,14 @@ public record ProjectListResponse(
         @Schema(description = "프로젝트 생성일")
         LocalDateTime createdAt
 ) {
+    public static ProjectListResponse from(Project project, CriteriaVersionStatus criteriaVersionStatus) {
+        return new ProjectListResponse(
+                project.getId(),
+                project.getName(),
+                project.getClientName(),
+                criteriaVersionStatus,
+                project.getCreatedAt()
+        );
+    }
 }
 
