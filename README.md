@@ -68,6 +68,15 @@ curl http://localhost:8081/projects \
 `criteriaText`와 `file` 중 하나 이상을 전달합니다. 파일은 최대 10개, 합계 30MB까지 첨부할 수 있습니다.
 TXT·MD·PDF는 개당 10MB, JPG·JPEG·PNG는 개당 5MB가 상한입니다. 텍스트만 보낼 때도 `multipart/form-data`로 `name`과 `criteriaText`를 전송하고 `file` 필드는 생략합니다.
 
+TXT·MD는 UTF-8(BOM 허용)로 읽고, 텍스트 전용 PDF는 모든 페이지에서 본문을 추출합니다. 이미지·첨부 객체가 포함된 PDF와 암호화된 PDF는 차단합니다. 문서 본문은 파일별로 임시 저장합니다. JPG·JPEG·PNG는 실제 형식과 디코딩 가능 여부를 검사하며, 디코딩 메모리를 제한하기 위해 최대 2,400만 픽셀까지 처리합니다. 첨부 하나라도 검증에 실패하면 프로젝트 생성과 파일 업로드를 중단합니다.
+
+기존 MySQL DB에서 `criteria_files.text_extraction_status`가 ENUM이면 배포 전 허용 값에 `NOT_APPLICABLE`을 추가합니다.
+
+```sql
+ALTER TABLE criteria_files MODIFY text_extraction_status
+    ENUM('COMPLETED', 'FAILED', 'PENDING', 'NOT_APPLICABLE') NOT NULL DEFAULT 'PENDING';
+```
+
 ## Swagger API 문서
 
 - `springdoc-openapi-starter-webmvc-ui:3.2.0`을 사용합니다.

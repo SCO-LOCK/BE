@@ -1,6 +1,16 @@
 package com.scolock.BE_SCOLOCK.domain.project;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import javax.imageio.ImageIO;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -132,8 +142,13 @@ class ProjectCreationApiTests {
                 select f.storage_key from criteria_files f join criteria_versions v on f.criteria_version_id = v.id
                 join projects p on v.project_id = p.id where v.version_no = 1 and p.name = '프로젝트'
                 and f.original_filename = '원고.txt' and f.mime_type = 'text/plain' and f.file_size_bytes = 7
-                and f.text_extraction_status = 'PENDING'
+                and f.text_extraction_status = 'COMPLETED'
                 """, String.class)).containsExactlyInAnyOrderElementsOf(keys);
+
+        for (int i = 0; i < count; i++) {
+            assertThat(jdbc.queryForObject("select extracted_text from criteria_files where storage_key = ?",
+                    String.class, keys.get(i))).isEqualTo(contents.get(i));
+        }
 
         TestTransaction.flagForRollback();
         TestTransaction.end();
@@ -154,6 +169,82 @@ class ProjectCreationApiTests {
         verifyNoInteractions(s3);
         assertThat(jdbc.queryForObject("select count(*) from projects where name = '검증 실패'", Long.class))
                 .isZero();
+    }
+
+    @Test
+    void storesFullDocumentTextAndMarksImagesAsNotApplicable() throws Exception {
+        jdbc.update("insert into users (id, kakao_id, created_at, updated_at) values (1, 1001, now(), now())");
+        String markdown = "# 제작 기준\r\n  한글과 공백  \n";
+        var request = multipart("/projects").param("name", "여러 자료")
+                .file(new MockMultipartFile("file", "brief.md", null,
+                        ("\uFEFF" + markdown).getBytes(StandardCharsets.UTF_8)))
+                .file(new MockMultipartFile("file", "brief.pdf", null, pdf(false)));
+        for (String format : List.of("jpg", "png")) {
+            request.file(new MockMultipartFile("file", "image." + format, null, image(format)));
+        }
+        mockMvc.perform(request).andExpect(status().isCreated());
+        assertThat(jdbc.queryForObject("select extracted_text from criteria_files where original_filename = 'brief.md'",
+                String.class)).isEqualTo(markdown);
+        assertThat(jdbc.queryForObject("select extracted_text from criteria_files where original_filename = 'brief.pdf'",
+                String.class)).containsSubsequence("First page", "Second page");
+        assertThat(jdbc.queryForObject("""
+                select count(*) from criteria_files where mime_type like 'image/%'
+                and extracted_text is null and text_extraction_status = 'NOT_APPLICABLE'
+                """, Long.class)).isEqualTo(2L);
+    }
+
+    @Test
+    void rejectsUnreadableOrMismatchedContentsBeforeAnyWrite() throws Exception {
+        jdbc.update("insert into users (id, kakao_id, created_at, updated_at) values (1, 1001, now(), now())");
+        byte[] png = image("png");
+        byte[] jpeg = image("jpg");
+        var valid = new MockMultipartFile("file", "first.txt", null, new byte[]{65});
+        record InvalidFile(String name, byte[] bytes, int status, String code) {}
+        for (InvalidFile file : List.of(
+                new InvalidFile("invalid.md", new byte[]{(byte) 0xff}, 400, "FILE_PARSE_FAILED"),
+                new InvalidFile("binary.txt", new byte[]{65, 0, 66}, 400, "FILE_PARSE_FAILED"),
+                new InvalidFile("image.pdf", pdf(true), 415, "UNSUPPORTED_FILE"),
+                new InvalidFile("broken.pdf", "%PDF-1.7".getBytes(StandardCharsets.US_ASCII), 400, "FILE_PARSE_FAILED"),
+                new InvalidFile("renamed.jpg", png, 415, "UNSUPPORTED_FILE"),
+                new InvalidFile("broken.jpg", Arrays.copyOf(jpeg, jpeg.length - 2), 400, "FILE_PARSE_FAILED"),
+                new InvalidFile("broken.png", Arrays.copyOf(png, png.length - 1), 400, "FILE_PARSE_FAILED"))) {
+            mockMvc.perform(multipart("/projects").file(valid).param("name", "검증 실패")
+                            .file(new MockMultipartFile("file", file.name(), null, file.bytes())))
+                    .andExpect(status().is(file.status()))
+                    .andExpect(jsonPath("$.code").value(file.code()));
+        }
+        verifyNoInteractions(s3);
+        assertThat(jdbc.queryForObject("select count(*) from projects where name = '검증 실패'", Long.class))
+                .isZero();
+    }
+
+    private byte[] pdf(boolean embedImage) throws Exception {
+        try (var document = new PDDocument(); var output = new ByteArrayOutputStream()) {
+            var font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+            for (String text : List.of("First page", "Second page")) {
+                var page = new PDPage();
+                document.addPage(page);
+                try (var stream = new PDPageContentStream(document, page)) {
+                    stream.beginText();
+                    stream.setFont(font, 12);
+                    stream.newLineAtOffset(20, 40);
+                    stream.showText(text);
+                    stream.endText();
+                    if (embedImage && document.getNumberOfPages() == 2) {
+                        var image = new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB);
+                        stream.drawImage(LosslessFactory.createFromImage(document, image), 10, 10);
+                    }
+                }
+            }
+            document.save(output);
+            return output.toByteArray();
+        }
+    }
+
+    private byte[] image(String format) throws Exception {
+        var output = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), format, output);
+        return output.toByteArray();
     }
 
     @Test

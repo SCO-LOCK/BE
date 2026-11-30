@@ -2,6 +2,7 @@ package com.scolock.BE_SCOLOCK.domain.criteria.service;
 
 import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaFile;
 import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaVersion;
+import com.scolock.BE_SCOLOCK.domain.criteria.enums.ExtractionStatus;
 import com.scolock.BE_SCOLOCK.domain.criteria.repository.CriteriaFileRepository;
 import com.scolock.BE_SCOLOCK.domain.criteria.service.CriteriaFileValidator.ValidatedFile;
 import java.io.IOException;
@@ -82,6 +83,9 @@ public class CriteriaFileService {
                 .storageKey(key)
                 .originalFilename(file.filename())
                 .mimeType(file.mimeType())
+                .extractedText(file.extractedText())
+                .textExtractionStatus(file.extractedText() == null
+                        ? ExtractionStatus.NOT_APPLICABLE : ExtractionStatus.COMPLETED)
                 .fileSizeBytes(file.upload().getSize())
                 .build();
     }

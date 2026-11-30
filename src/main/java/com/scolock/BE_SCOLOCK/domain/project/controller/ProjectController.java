@@ -37,7 +37,7 @@ public class ProjectController {
                     + "로그인 구현 전까지 사용자 ID를 1로 고정합니다. ")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
-                    description = "필드 검증 실패 또는 제작 기준 누락",
+                    description = "필드 검증 실패, 제작 기준 누락 또는 첨부파일 파싱 실패",
                     content = @Content(mediaType = "application/json", examples = {
                             @ExampleObject(name = "프로젝트명 누락", value = """
                                     {"code":"COMMON400","message":"잘못된 요청입니다.", "data":{"name":"프로젝트 명을 입력해주세요."}}"""),
@@ -51,7 +51,7 @@ public class ProjectController {
                             {"code":"COMMON404","message":"요청한 리소스를 찾을 수 없습니다.","data":null}
                             """))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "415",
-                    description = "지원하지 않는 요청 형식 또는 첨부파일 확장자"
+                    description = "지원하지 않는 요청 형식, 첨부파일 형식 또는 PDF 구조"
             )
     })
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

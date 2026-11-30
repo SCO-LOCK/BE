@@ -12,6 +12,7 @@ Enum ExtractionStatus {
   PENDING
   COMPLETED
   FAILED
+  NOT_APPLICABLE
 }
 
 Enum AiRunStatus {
