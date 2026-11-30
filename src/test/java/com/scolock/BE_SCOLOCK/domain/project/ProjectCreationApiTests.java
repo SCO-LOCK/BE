@@ -143,6 +143,20 @@ class ProjectCreationApiTests {
     }
 
     @Test
+    void rejectsUnsupportedAttachmentBeforeSavingProject() throws Exception {
+        jdbc.update("insert into users (id, kakao_id, created_at, updated_at) values (1, 1001, now(), now())");
+        var valid = new MockMultipartFile("file", "brief.txt", "text/plain", new byte[]{65});
+        var unsupported = new MockMultipartFile("file", "brief.docx", null, new byte[]{65});
+
+        mockMvc.perform(multipart("/projects").file(valid).file(unsupported).param("name", "검증 실패"))
+                .andExpect(status().isUnsupportedMediaType());
+
+        verifyNoInteractions(s3);
+        assertThat(jdbc.queryForObject("select count(*) from projects where name = '검증 실패'", Long.class))
+                .isZero();
+    }
+
+    @Test
     void rollsBackProjectWhenSecondUploadFails() throws Exception {
         jdbc.update("insert into users (id, kakao_id, created_at, updated_at) values (1, 1001, now(), now())");
         when(s3.putObject(any(PutObjectRequest.class), any(RequestBody.class)))

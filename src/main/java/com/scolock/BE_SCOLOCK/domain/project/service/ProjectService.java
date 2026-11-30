@@ -3,6 +3,8 @@ package com.scolock.BE_SCOLOCK.domain.project.service;
 import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaVersion;
 import com.scolock.BE_SCOLOCK.domain.criteria.repository.CriteriaVersionRepository;
 import com.scolock.BE_SCOLOCK.domain.criteria.service.CriteriaFileService;
+import com.scolock.BE_SCOLOCK.domain.criteria.service.CriteriaFileValidator;
+import com.scolock.BE_SCOLOCK.domain.criteria.service.CriteriaFileValidator.ValidatedFile;
 import com.scolock.BE_SCOLOCK.domain.project.dto.CreateProjectRequest;
 import com.scolock.BE_SCOLOCK.domain.project.dto.CreateProjectResponse;
 import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
@@ -11,6 +13,7 @@ import com.scolock.BE_SCOLOCK.domain.user.entity.User;
 import com.scolock.BE_SCOLOCK.domain.user.repository.UserRepository;
 import com.scolock.BE_SCOLOCK.global.apiPayload.code.status.ErrorStatus;
 import com.scolock.BE_SCOLOCK.global.exception.GeneralException;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +27,7 @@ public class ProjectService {
     private final ProjectRepository projectRepository;
     private final UserRepository userRepository;
     private final CriteriaVersionRepository criteriaVersionRepository;
+    private final CriteriaFileValidator criteriaFileValidator;
     private final CriteriaFileService criteriaFileService;
 
     public Project getProjectById(Long projectId) {
@@ -52,6 +56,8 @@ public class ProjectService {
         User owner = userRepository.findById(userId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.NOT_FOUND));
 
+        List<ValidatedFile> files = criteriaFileValidator.validate(input.file());
+
         Project project = projectRepository.save(Project.builder()
                 .owner(owner)
                 .name(input.name().strip())
@@ -66,8 +72,8 @@ public class ProjectService {
                         .build()
         );
 
-        if (hasFile) {
-            criteriaFileService.store(version, input.file());
+        if (!files.isEmpty()) {
+            criteriaFileService.store(version, files);
         }
 
         return new CreateProjectResponse(project.getId(), version.getId());
