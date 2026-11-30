@@ -2,6 +2,8 @@ package com.scolock.BE_SCOLOCK.domain.project.controller;
 
 import com.scolock.BE_SCOLOCK.domain.project.dto.CreateProjectRequest;
 import com.scolock.BE_SCOLOCK.domain.project.dto.CreateProjectResponse;
+import com.scolock.BE_SCOLOCK.domain.project.dto.ProjectDetailResponse;
+import com.scolock.BE_SCOLOCK.domain.project.dto.ProjectListResponse;
 import com.scolock.BE_SCOLOCK.domain.project.service.ProjectService;
 import com.scolock.BE_SCOLOCK.global.apiPayload.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -11,8 +13,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -60,4 +65,22 @@ public class ProjectController {
         return ApiResponse.onCreated(
                 projectService.create(TEMPORARY_USER_ID, input));
     }
+
+    @Operation(summary = "내 프로젝트 목록 조회",
+            description = "내 프로젝트별로 분석이 완료된 제작 기준 중 최신 버전의 상태를 반환합니다.")
+    @GetMapping
+    public ApiResponse<ProjectListResponse> list() {
+        return ApiResponse.onSuccess(
+                new ProjectListResponse(projectService.getMyProjects(TEMPORARY_USER_ID)));
+    }
+
+    @Operation(summary = "내 프로젝트 세부내용 조회",
+            description = "최신 제작 기준이 확정된 내 프로젝트의 프로젝트명과 클라이언트명을 반환합니다.")
+    @GetMapping("/{projectId}")
+    public ApiResponse<ProjectDetailResponse> getDetail(
+            @PathVariable("projectId") @Positive(message = "프로젝트 ID는 양수여야 합니다.") Long projectId) {
+        return ApiResponse.onSuccess(
+                projectService.getProjectDetail(projectId, TEMPORARY_USER_ID));
+    }
+
 }
