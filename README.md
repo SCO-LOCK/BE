@@ -51,6 +51,23 @@ DB 계정과 AI 키는 로컬과 동일한 환경 변수를 사용합니다. 기
 `Unable to determine Dialect without JDBC metadata`가 발생하면 앞선 로그의 JDBC 연결 오류를 확인하고 MySQL 실행 여부, 데이터베이스 존재 여부, 환경 변수 이름과
 인증 정보를 확인합니다. 연결 실패 상태에서 dialect만 지정해도 DB 연결 문제는 해결되지 않습니다.
 
+## 프로젝트 생성 시 파일 첨부
+
+파일을 업로드하려면 서버 실행 환경에 `S3_BUCKET`(기존 버킷 이름)과 `AWS_REGION`(버킷 리전)을 설정합니다.
+AWS SDK는 기본 자격 증명 체인을 사용합니다. 로컬에서는 AWS 프로필을, 배포 환경에서는 IAM 역할을 사용할 수 있습니다.
+해당 자격 증명에는 버킷의 `projects/*` 객체에 대한 `s3:PutObject`와 롤백 정리용 `s3:DeleteObject` 권한이 필요합니다.
+
+```bash
+curl http://localhost:8081/projects \
+  -F 'name=브랜드 광고' \
+  -F 'criteriaText=영상 길이 15초' \
+  -F 'file=@brief.pdf' \
+  -F 'file=@reference.png'
+```
+
+`criteriaText`와 `file` 중 하나 이상을 전달합니다. 파일은 최대 10개, 합계 30MB까지 첨부할 수 있습니다.
+TXT·MD·PDF는 개당 10MB, JPG·JPEG·PNG는 개당 5MB가 상한입니다. 텍스트만 보낼 때도 `multipart/form-data`로 `name`과 `criteriaText`를 전송하고 `file` 필드는 생략합니다.
+
 ## Swagger API 문서
 
 - `springdoc-openapi-starter-webmvc-ui:3.2.0`을 사용합니다.
