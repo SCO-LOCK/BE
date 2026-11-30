@@ -2,6 +2,7 @@ package com.scolock.BE_SCOLOCK.domain.project.service;
 
 import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaVersion;
 import com.scolock.BE_SCOLOCK.domain.criteria.repository.CriteriaVersionRepository;
+import com.scolock.BE_SCOLOCK.domain.criteria.service.CriteriaFileService;
 import com.scolock.BE_SCOLOCK.domain.project.dto.CreateProjectRequest;
 import com.scolock.BE_SCOLOCK.domain.project.dto.CreateProjectResponse;
 import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
@@ -23,6 +24,7 @@ public class ProjectService {
     private final ProjectRepository projectRepository;
     private final UserRepository userRepository;
     private final CriteriaVersionRepository criteriaVersionRepository;
+    private final CriteriaFileService criteriaFileService;
 
     public Project getProjectById(Long projectId) {
         return projectRepository.findById(projectId)
@@ -63,6 +65,10 @@ public class ProjectService {
                         .sourceText(input.criteriaText()) // 텍스트로 작성된 제작 기준을 사용.
                         .build()
         );
+
+        if (hasFile) {
+            criteriaFileService.store(version, input.file());
+        }
 
         return new CreateProjectResponse(project.getId(), version.getId());
     }

@@ -6,7 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record CreateProjectResponse(
         @Schema(description = "저장된 프로젝트 ID", example = "1")
         Long projectId,
-        @Schema(description = "텍스트로 작성한 제작 기준의 ID", example = "1")
+        @Schema(description = "첫 번째 제작 기준 버전 ID", example = "1")
         Long criteriaVersionID
 
 ) {
