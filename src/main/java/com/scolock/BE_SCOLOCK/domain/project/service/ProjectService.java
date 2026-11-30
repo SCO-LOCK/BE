@@ -86,16 +86,9 @@ public class ProjectService {
     // 내 프로젝트 목록 조회 (현재 AI 제작 기준 분석이 완료된 프로젝트만 조회 가능합니다.)
     public List<ProjectListResponse> getMyProjects(Long userId) {
         return projectRepository
-                .findAllByOwnerAndExtractionStatus(userId, AiRunStatus.COMPLETED)
+                .findLatestCriteriaVersionsByOwnerAndExtractionStatus(userId, AiRunStatus.COMPLETED)
                 .stream()
-                .map(project -> {
-                    CriteriaVersion version = criteriaVersionRepository
-                            .findFirstByProjectIdOrderByVersionNoDesc(project.getId())
-                            .orElseThrow(() ->
-                                    new GeneralException(ErrorStatus.CRITERIA_VERSION_NOT_FOUND));
-
-                    return ProjectListResponse.from(project, version.getStatus());
-                })
+                .map(version -> ProjectListResponse.from(version.getProject(), version.getStatus()))
                 .toList();
     }
 }

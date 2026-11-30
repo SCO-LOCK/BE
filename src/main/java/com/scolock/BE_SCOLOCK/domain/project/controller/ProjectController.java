@@ -68,7 +68,7 @@ public class ProjectController {
     }
 
     @Operation(summary = "내 프로젝트 목록 조회",
-            description = "제작 기준 분석이 완료된 프로젝트만 저장되어 반환됩니다.")
+            description = "내 프로젝트별로 분석이 완료된 제작 기준 중 최신 버전의 상태를 반환합니다.")
     @GetMapping
     public ApiResponse<List<ProjectListResponse>> list() {
         return ApiResponse.onSuccess(

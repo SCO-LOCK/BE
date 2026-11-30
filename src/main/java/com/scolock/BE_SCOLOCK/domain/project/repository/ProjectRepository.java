@@ -1,5 +1,6 @@
 package com.scolock.BE_SCOLOCK.domain.project.repository;
 
+import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaVersion;
 import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
 import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
 import java.util.List;
@@ -9,19 +10,19 @@ import org.springframework.data.repository.query.Param;
 
 public interface ProjectRepository extends JpaRepository<Project, Long> {
     @Query("""
-            select p
-            from Project p
+            select v
+            from CriteriaVersion v
+            join fetch v.project p
             where p.owner.id = :userId
-              and exists (
-                  select r.id
+              and v.versionNo = (
+                  select max(completed.versionNo)
                   from CriteriaExtractionRun r
-                  where r.criteriaVersion.project = p
-                    and r.status = :status
+                  join r.criteriaVersion completed
+                  where completed.project = p and r.status = :status
               )
             order by p.createdAt desc, p.id desc
             """)
-    List<Project> findAllByOwnerAndExtractionStatus(
+    List<CriteriaVersion> findLatestCriteriaVersionsByOwnerAndExtractionStatus(
             @Param("userId") Long userId,
             @Param("status") AiRunStatus status);
-
 }
