@@ -45,4 +45,12 @@ public class CriteriaItem extends BaseEntity {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "source_ids", columnDefinition = "json")
     private String sourceIds;
+
+    public CriteriaItem(CriteriaVersion version, int order, String title, String content, String sourceIds) {
+        this.criteriaVersion = version;
+        this.itemOrder = order;
+        this.title = title;
+        this.content = content;
+        this.sourceIds = sourceIds;
+    }
 }

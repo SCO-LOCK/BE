@@ -127,6 +127,8 @@ Table criteria_extraction_runs {
   id bigint [pk, increment]
   criteria_version_id bigint [not null]
   status AiRunStatus [not null, default: 'PENDING']
+  idempotency_key varchar(128)
+  attempt_number int
   result_json json [note: 'AI가 생성한 원본 추출 결과']
   model_name varchar(100)
   prompt_version varchar(40)

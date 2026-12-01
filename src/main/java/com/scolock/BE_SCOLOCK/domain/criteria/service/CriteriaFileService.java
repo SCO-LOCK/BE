@@ -29,13 +29,13 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 @Service
 public class CriteriaFileService {
 
-    private final CriteriaFileRepository repository;
+    private final CriteriaFileRepository criteriaFileRepository;
     private final S3Client s3;
     private final String bucket;
 
     public CriteriaFileService(CriteriaFileRepository repository, @Lazy S3Client s3,
                                @Value("${app.s3.bucket}") String bucket) {
-        this.repository = repository;
+        this.criteriaFileRepository = repository;
         this.s3 = s3;
         this.bucket = bucket;
     }
@@ -72,7 +72,11 @@ public class CriteriaFileService {
                 throw new UncheckedIOException("Could not read criteria file", e);
             }
         }
-        repository.saveAll(attachments);
+        criteriaFileRepository.saveAll(attachments);
+    }
+
+    public byte[] readImage(String storageKey) {
+        return s3.getObjectAsBytes(request -> request.bucket(bucket).key(storageKey)).asByteArray();
     }
 
     private CriteriaFile metadata(CriteriaVersion version, ValidatedFile file) {

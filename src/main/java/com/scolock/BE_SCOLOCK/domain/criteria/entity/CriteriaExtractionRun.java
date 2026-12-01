@@ -68,4 +68,40 @@ public class CriteriaExtractionRun extends BaseEntity {
 
     @Column(name = "finished_at")
     private LocalDateTime finishedAt;
+
+    @Column(name = "idempotency_key", length = 128)
+    private String idempotencyKey;
+
+    @Column(name = "attempt_number")
+    private Integer attemptNumber;
+
+    public CriteriaExtractionRun(CriteriaVersion version, String model, String prompt, String key, int attempt) {
+        criteriaVersion = version;
+        modelName = model;
+        promptVersion = prompt;
+        idempotencyKey = key;
+        attemptNumber = attempt;
+    }
+
+    public void startProcessing() {
+        status = AiRunStatus.PROCESSING;
+        startedAt = LocalDateTime.now();
+    }
+
+    public void recordCall() {
+        llmCalledAt = LocalDateTime.now();
+    }
+
+    public void complete(String result) {
+        resultJson = result;
+        status = AiRunStatus.COMPLETED;
+        finishedAt = LocalDateTime.now();
+    }
+
+    public void fail(String code, String message) {
+        status = AiRunStatus.FAILED;
+        errorCode = code;
+        errorMessage = message;
+        finishedAt = LocalDateTime.now();
+    }
 }

@@ -4,9 +4,12 @@ import com.scolock.BE_SCOLOCK.domain.analysis.ai.RequestAnalysisClient;
 import com.scolock.BE_SCOLOCK.domain.analysis.dto.AnalysisResult;
 import com.scolock.BE_SCOLOCK.domain.analysis.entity.RequestAnalysisItem;
 import com.scolock.BE_SCOLOCK.domain.analysis.entity.RequestAnalysisRun;
-import com.scolock.BE_SCOLOCK.domain.analysis.repository.AnalysisRunRepository;
 import com.scolock.BE_SCOLOCK.domain.analysis.repository.AnalysisItemRepository;
+import com.scolock.BE_SCOLOCK.domain.analysis.repository.AnalysisRunRepository;
 import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaVersion;
+import com.scolock.BE_SCOLOCK.domain.criteria.enums.CriteriaVersionStatus;
+import com.scolock.BE_SCOLOCK.domain.criteria.repository.CriteriaItemRepository;
+import com.scolock.BE_SCOLOCK.domain.criteria.service.AiTaskGuard;
 import com.scolock.BE_SCOLOCK.domain.criteria.service.CriteriaVersionService;
 import com.scolock.BE_SCOLOCK.domain.project.service.ProjectService;
 import com.scolock.BE_SCOLOCK.domain.request.entity.ClientRequest;
@@ -15,6 +18,7 @@ import com.scolock.BE_SCOLOCK.global.apiPayload.code.status.ErrorStatus;
 import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
 import com.scolock.BE_SCOLOCK.global.exception.GeneralException;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -26,6 +30,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Transactional(readOnly = true)
 public class AnalysisPersistenceService {
 
+    private final AiTaskGuard taskGuard;
+    private final CriteriaItemRepository criteriaItemRepository;
     private final JsonMapper mapper;
     private final ProjectService projectService;
     private final ClientRequestService clientRequestService;
@@ -40,6 +46,7 @@ public class AnalysisPersistenceService {
 
     @Transactional
     public AnalysisInput start(Long projectId, Long requestId, Long userId) {
+        taskGuard.lockOwner(userId);
         projectService.getOwnedProject(projectId, userId);
 
         ClientRequest request = clientRequestService.getClientRequestByIdAndProjectId(requestId, projectId);
@@ -54,8 +61,18 @@ public class AnalysisPersistenceService {
                 List.of(AiRunStatus.PENDING, AiRunStatus.PROCESSING))) {
             throw new GeneralException(ErrorStatus.ANALYSIS_IN_PROGRESS);
         }
+        taskGuard.requireIdle(userId);
         CriteriaVersion criteriaVersion = criteriaVersionService.getLatestCriteriaVersionByProjectId(projectId);
 
+        String baseline = criteriaVersion.getSourceText();
+        var items = criteriaItemRepository.findByCriteriaVersionIdOrderByItemOrder(criteriaVersion.getId());
+        if (!items.isEmpty()) {
+            if (criteriaVersion.getStatus() != CriteriaVersionStatus.CONFIRMED) {
+                throw new GeneralException(ErrorStatus.CRITERIA_VERSION_NOT_CONFIRMED);
+            }
+            baseline = items.stream().map(item -> item.getTitle() + ": " + item.getContent())
+                    .collect(Collectors.joining("\n"));
+        }
         RequestAnalysisRun analysis = RequestAnalysisRun.builder()
                 .clientRequest(request)
                 .criteriaVersion(criteriaVersion)
@@ -63,7 +80,7 @@ public class AnalysisPersistenceService {
                 .promptVersion(RequestAnalysisClient.PROMPT_VERSION)
                 .build();
         analysisRunRepository.save(analysis);
-        return new AnalysisInput(analysis.getId(), criteriaVersion.getSourceText(), request.getRequestText());
+        return new AnalysisInput(analysis.getId(), baseline, request.getRequestText());
     }
 
     @Transactional
