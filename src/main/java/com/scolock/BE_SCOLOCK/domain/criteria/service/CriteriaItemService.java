@@ -9,6 +9,7 @@ import com.scolock.BE_SCOLOCK.domain.criteria.repository.CriteriaItemRepository;
 import com.scolock.BE_SCOLOCK.domain.project.service.ProjectService;
 import com.scolock.BE_SCOLOCK.global.apiPayload.code.status.ErrorStatus;
 import com.scolock.BE_SCOLOCK.global.exception.GeneralException;
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -40,7 +41,7 @@ public class CriteriaItemService {
     }
 
     @Transactional
-    public void updateLatestCriteriaItems(Long projectId, Long userId, UpdateCriteriaItemRequest request) {
+    public void updateAndConfirmCriteriaItems(Long projectId, Long userId, UpdateCriteriaItemRequest request) {
         projectService.getOwnedProject(projectId, userId);
         CriteriaVersion version = criteriaVersionService.getDraftCriteriaVersion(request.criteriaId());
         if (!projectId.equals(version.getProject().getId())) {
@@ -51,6 +52,7 @@ public class CriteriaItemService {
                 .findAllByCriteriaVersionIdOrderByItemOrderAsc(version.getId())
                 .stream()
                 .collect(Collectors.toMap(CriteriaItem::getId, Function.identity()));
+
         Set<Long> requestedIds = new HashSet<>();
         for (UpdateCriteriaItemRequest.Item input : request.items()) {
             if (!requestedIds.add(input.id())) {
@@ -66,5 +68,6 @@ public class CriteriaItemService {
         for (UpdateCriteriaItemRequest.Item input : request.items()) {
             itemsById.get(input.id()).update(input.title(), input.content());
         }
+        version.confirm(LocalDateTime.now());
     }
 }

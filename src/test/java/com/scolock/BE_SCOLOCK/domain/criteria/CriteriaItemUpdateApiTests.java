@@ -63,7 +63,7 @@ class CriteriaItemUpdateApiTests {
     }
 
     @Test
-    void persistsChangesAndPreservesTheTimestampOfAnUnchangedItem() throws Exception {
+    void persistsChangesAndConfirmsTheDraft() throws Exception {
         Timestamp originalChangedItemTimestamp = updatedAt(101);
         Timestamp originalUnchangedItemTimestamp = updatedAt(102);
 
@@ -78,6 +78,32 @@ class CriteriaItemUpdateApiTests {
                 .containsEntry("content", "30 seconds");
         assertThat(updatedAt(101)).isAfter(originalChangedItemTimestamp);
         assertThat(updatedAt(102)).isEqualTo(originalUnchangedItemTimestamp);
+        assertThat(jdbc.queryForMap("select status, confirmed_at from criteria_versions where id = 10"))
+                .containsEntry("status", "CONFIRMED")
+                .hasEntrySatisfying("confirmed_at", value -> assertThat(value).isNotNull());
+    }
+
+    @Test
+    void confirmsAnUnchangedDraftWithoutUpdatingItsItems() throws Exception {
+        Timestamp firstItemTimestamp = updatedAt(101);
+        Timestamp secondItemTimestamp = updatedAt(102);
+
+        mockMvc.perform(put("/projects/{projectId}/criteria/confirm", 1)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"criteriaId":10,"items":[
+                                  {"id":101,"title":"Length","content":"15 seconds"},
+                                  {"id":102,"title":"Aspect ratio","content":"16:9"}
+                                ]}
+                                """))
+                .andExpect(status().isOk());
+
+        entityManager.flush();
+        assertThat(jdbc.queryForMap("select status, confirmed_at from criteria_versions where id = 10"))
+                .containsEntry("status", "CONFIRMED")
+                .hasEntrySatisfying("confirmed_at", value -> assertThat(value).isNotNull());
+        assertThat(updatedAt(101)).isEqualTo(firstItemTimestamp);
+        assertThat(updatedAt(102)).isEqualTo(secondItemTimestamp);
     }
 
     @ParameterizedTest
@@ -94,6 +120,9 @@ class CriteriaItemUpdateApiTests {
         assertThat(jdbc.queryForMap("select title, content from criteria_items where id = 101"))
                 .containsEntry("title", "Length")
                 .containsEntry("content", "15 seconds");
+        assertThat(jdbc.queryForMap("select status, confirmed_at from criteria_versions where id = 10"))
+                .containsEntry("status", "DRAFT")
+                .containsEntry("confirmed_at", null);
     }
 
     @Test

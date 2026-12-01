@@ -61,7 +61,7 @@ public class CriteriaController {
     @Operation(summary = "제작 기준 항목 수정")
     public ApiResponse<Void> updateCriteriaItem(@PathVariable("projectId") @Positive Long projectId,
                                                 @Valid @RequestBody UpdateCriteriaItemRequest request) {
-        criteriaItemService.updateLatestCriteriaItems(projectId, TEMPORARY_USER_ID, request);
+        criteriaItemService.updateAndConfirmCriteriaItems(projectId, TEMPORARY_USER_ID, request);
         return ApiResponse.onSuccess(null);
     }
 }

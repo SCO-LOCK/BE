@@ -62,4 +62,9 @@ public class CriteriaVersion extends BaseEntity {
         this.versionNo = versionNo;
         this.sourceText = sourceText;
     }
+
+    public void confirm(LocalDateTime confirmedAt) {
+        this.status = CriteriaVersionStatus.CONFIRMED;
+        this.confirmedAt = confirmedAt;
+    }
 }
