@@ -52,7 +52,7 @@ class CriteriaListApiTests {
 
         mockMvc.perform(get("/projects/1/criteria"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.criteriaVersionId").value(10))
+                .andExpect(jsonPath("$.data.projectId").value(1))
                 .andExpect(jsonPath("$.data.versionNo").value(2))
                 .andExpect(jsonPath("$.data.status").value("DRAFT"))
                 .andExpect(jsonPath("$.data.items.length()").value(2))
