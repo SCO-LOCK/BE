@@ -19,13 +19,15 @@ public record ExtractionResponse(
         String message
 ) {
     public record Item(
-            Long itemId,
+            Long id,
+            Integer itemOrder,
             String title,
             String content
     ) {
         public static Item from(CriteriaItem item) {
             return new Item(
                     item.getId(),
+                    item.getItemOrder(),
                     item.getTitle(),
                     item.getContent()
             );

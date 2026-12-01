@@ -30,7 +30,7 @@ public class CriteriaExtractionService {
         var run = criteriaExtractionRunRepository.findByIdAndCriteriaVersionProjectId(extractionRunId, projectId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.EXTRACTION_NOT_FOUND));
         List<ExtractionResponse.Item> candidates = run.getStatus() == AiRunStatus.COMPLETED
-                ? criteriaItemRepository.findByCriteriaVersionIdOrderByItemOrder(run.getCriteriaVersion().getId())
+                ? criteriaItemRepository.findAllByCriteriaVersionIdOrderByItemOrderAsc(run.getCriteriaVersion().getId())
                 .stream()
                 .map(ExtractionResponse.Item::from)
                 .toList()

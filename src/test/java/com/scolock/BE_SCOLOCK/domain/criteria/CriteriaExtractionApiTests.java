@@ -107,10 +107,12 @@ class CriteriaExtractionApiTests {
                 .andExpect(jsonPath("$.data.items.length()").value(2))
                 .andExpect(jsonPath("$.data.errorCode").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.data.message").doesNotHaveJsonPath())
-                .andExpect(jsonPath("$.data.items[0].itemId").isNumber())
-                .andExpect(jsonPath("$.data.items[0].length()").value(3))
+                .andExpect(jsonPath("$.data.items[0].length()").value(4))
+                .andExpect(jsonPath("$.data.items[0].id").isNumber())
+                .andExpect(jsonPath("$.data.items[0].itemOrder").value(1))
                 .andExpect(jsonPath("$.data.items[0].title").value("비율"))
                 .andExpect(jsonPath("$.data.items[0].content").value("9:16"))
+                .andExpect(jsonPath("$.data.items[1].itemOrder").value(2))
                 .andExpect(jsonPath("$.data.items[1].title").value("영상 길이"));
         assertThat(db.queryForList("select content from criteria_items order by item_order", String.class))
                 .containsExactly("9:16", "확인 필요: 원문은 15초, PDF는 30초입니다.");
