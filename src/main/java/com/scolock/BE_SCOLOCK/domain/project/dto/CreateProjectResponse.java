@@ -8,6 +8,5 @@ public record CreateProjectResponse(
         Long projectId,
         @Schema(description = "첫 번째 제작 기준 버전 ID", example = "1")
         Long criteriaVersionID
-
 ) {
 }
