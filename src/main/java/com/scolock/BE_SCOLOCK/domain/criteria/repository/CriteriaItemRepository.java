@@ -5,5 +5,5 @@ import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface CriteriaItemRepository extends JpaRepository<CriteriaItem, Long> {
-    List<CriteriaItem> findByCriteriaVersionIdOrderByItemOrder(Long versionId);
+    List<CriteriaItem> findAllByCriteriaVersionIdOrderByItemOrderAsc(Long criteriaVersionId);
 }
