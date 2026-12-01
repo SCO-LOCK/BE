@@ -105,8 +105,10 @@ class CriteriaExtractionApiTests {
                 .andExpect(jsonPath("$.data.extractionRunId").value(id))
                 .andExpect(jsonPath("$.data.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.data.items.length()").value(2))
-                .andExpect(jsonPath("$.data.items[0].id").isNumber())
-                .andExpect(jsonPath("$.data.items[0].itemOrder").value(1))
+                .andExpect(jsonPath("$.data.errorCode").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.message").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.items[0].itemId").isNumber())
+                .andExpect(jsonPath("$.data.items[0].length()").value(3))
                 .andExpect(jsonPath("$.data.items[0].title").value("비율"))
                 .andExpect(jsonPath("$.data.items[0].content").value("9:16"))
                 .andExpect(jsonPath("$.data.items[1].title").value("영상 길이"));
@@ -154,6 +156,7 @@ class CriteriaExtractionApiTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("FAILED"))
                 .andExpect(jsonPath("$.data.errorCode").value("AI_OUTPUT_INVALID"))
+                .andExpect(jsonPath("$.data.message").isNotEmpty())
                 .andExpect(jsonPath("$.data.items").isEmpty());
         assertThat(db.queryForObject("select count(*) from criteria_items", Integer.class)).isZero();
         assertThat(db.queryForObject("select source_text from criteria_versions", String.class)).isEqualTo(TEXT);
