@@ -22,7 +22,7 @@ public class CriteriaController {
     private final CriteriaItemService criteriaItemService;
 
     @Operation(summary = "제작 기준 목록 조회",
-            description = "내 프로젝트의 최신 제작 기준 버전과 표시 순서대로 정렬된 항목을 반환합니다. 초안도 조회할 수 있습니다.")
+            description = "내 프로젝트의 최신 버전의 제작기준 항목을 반환합니다.")
     @GetMapping("/projects/{projectId}/criteria")
     public ApiResponse<CriteriaListResponse> list(
             @PathVariable("projectId") @Positive(message = "프로젝트 ID는 양수여야 합니다.") Long projectId) {
