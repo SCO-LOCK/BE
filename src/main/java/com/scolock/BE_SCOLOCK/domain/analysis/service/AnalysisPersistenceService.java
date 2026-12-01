@@ -65,7 +65,7 @@ public class AnalysisPersistenceService {
         CriteriaVersion criteriaVersion = criteriaVersionService.getLatestCriteriaVersionByProjectId(projectId);
 
         String baseline = criteriaVersion.getSourceText();
-        var items = criteriaItemRepository.findByCriteriaVersionIdOrderByItemOrder(criteriaVersion.getId());
+        var items = criteriaItemRepository.findAllByCriteriaVersionIdOrderByItemOrderAsc(criteriaVersion.getId());
         if (!items.isEmpty()) {
             if (criteriaVersion.getStatus() != CriteriaVersionStatus.CONFIRMED) {
                 throw new GeneralException(ErrorStatus.CRITERIA_VERSION_NOT_CONFIRMED);
