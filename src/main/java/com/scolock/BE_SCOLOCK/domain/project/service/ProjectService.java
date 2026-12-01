@@ -3,6 +3,9 @@ package com.scolock.BE_SCOLOCK.domain.project.service;
 import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaVersion;
 import com.scolock.BE_SCOLOCK.domain.criteria.enums.CriteriaVersionStatus;
 import com.scolock.BE_SCOLOCK.domain.criteria.repository.CriteriaVersionRepository;
+import com.scolock.BE_SCOLOCK.domain.criteria.service.CriteriaFileService;
+import com.scolock.BE_SCOLOCK.domain.criteria.service.CriteriaFileValidator;
+import com.scolock.BE_SCOLOCK.domain.criteria.service.CriteriaFileValidator.ValidatedFile;
 import com.scolock.BE_SCOLOCK.domain.criteria.service.CriteriaVersionService;
 import com.scolock.BE_SCOLOCK.domain.project.dto.CreateProjectRequest;
 import com.scolock.BE_SCOLOCK.domain.project.dto.CreateProjectResponse;
@@ -29,6 +32,8 @@ public class ProjectService {
     private final ProjectRepository projectRepository;
     private final UserRepository userRepository;
     private final CriteriaVersionRepository criteriaVersionRepository;
+    private final CriteriaFileValidator criteriaFileValidator;
+    private final CriteriaFileService criteriaFileService;
     private final CriteriaVersionService criteriaVersionService;
 
     public Project getProjectById(Long projectId) {
@@ -66,6 +71,8 @@ public class ProjectService {
         User owner = userRepository.findById(userId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.NOT_FOUND));
 
+        List<ValidatedFile> files = criteriaFileValidator.validate(input.file());
+
         Project project = projectRepository.save(Project.builder()
                 .owner(owner)
                 .name(input.name().strip())
@@ -79,6 +86,10 @@ public class ProjectService {
                         .sourceText(input.criteriaText()) // 텍스트로 작성된 제작 기준을 사용.
                         .build()
         );
+
+        if (!files.isEmpty()) {
+            criteriaFileService.store(version, files);
+        }
 
         return new CreateProjectResponse(project.getId(), version.getId());
     }

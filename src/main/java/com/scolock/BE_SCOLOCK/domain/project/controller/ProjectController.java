@@ -16,10 +16,11 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -37,15 +38,15 @@ public class ProjectController {
 
     @Operation(summary = "프로젝트 생성",
             description = "프로젝트와 첫 번째 제작 기준 버전을 저장합니다. "
-                    + "현재는 제작 기준에 대해 텍스트 입력만 지원합니다. "
+                    + "criteriaText와 file 중 하나 이상을 전달합니다. 여러 파일은 file 필드를 반복합니다. "
                     + "로그인 구현 전까지 사용자 ID를 1로 고정합니다. ")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
-                    description = "필드 검증 실패, 제작 기준 텍스트 누락 또는 잘못된 JSON",
+                    description = "필드 검증 실패, 제작 기준 누락 또는 첨부파일 파싱 실패",
                     content = @Content(mediaType = "application/json", examples = {
                             @ExampleObject(name = "프로젝트명 누락", value = """
                                     {"code":"COMMON400","message":"잘못된 요청입니다.", "data":{"name":"프로젝트 명을 입력해주세요."}}"""),
-                            @ExampleObject(name = "제작 기준 텍스트 누락", value = """ 
+                            @ExampleObject(name = "제작 기준 누락", value = """
                                     {"code":"COMMON400","message":"잘못된 요청입니다.","data":null}""")
                     })
             ),
@@ -55,15 +56,13 @@ public class ProjectController {
                             {"code":"COMMON404","message":"요청한 리소스를 찾을 수 없습니다.","data":null}
                             """))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "415",
-                    description = "지원하지 않는 요청 형식"
+                    description = "지원하지 않는 요청 형식, 첨부파일 형식 또는 PDF 구조"
             )
     })
-    @PostMapping
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<CreateProjectResponse> create(
-            @Valid @RequestBody CreateProjectRequest input) {
-        return ApiResponse.onCreated(
-                projectService.create(TEMPORARY_USER_ID, input));
+    public ApiResponse<CreateProjectResponse> create(@Valid @ModelAttribute CreateProjectRequest input) {
+        return ApiResponse.onCreated(projectService.create(TEMPORARY_USER_ID, input));
     }
 
     @Operation(summary = "내 프로젝트 목록 조회",

@@ -14,6 +14,9 @@ java {
 }
 
 repositories {
+    if (System.getenv('GITHUB_ACTIONS') == 'true') {
+        maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+    }
     mavenCentral()
 }
 
@@ -22,6 +25,9 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+    implementation 'org.apache.pdfbox:pdfbox:3.0.8'
+    implementation 'software.amazon.awssdk:s3:2.31.78'
 
     // Database
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
