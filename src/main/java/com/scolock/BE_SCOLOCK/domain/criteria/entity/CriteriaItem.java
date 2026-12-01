@@ -14,11 +14,13 @@ import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 @Getter
 @Entity
+@DynamicUpdate
 @Table(name = "criteria_items", uniqueConstraints = {
         @UniqueConstraint(name = "uk_criteria_items_order", columnNames = {"criteria_version_id", "item_order"})
 })
@@ -45,4 +47,9 @@ public class CriteriaItem extends BaseEntity {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "source_ids", columnDefinition = "json")
     private String sourceIds;
+
+    public void update(String title, String content) {
+        this.title = title;
+        this.content = content;
+    }
 }
