@@ -43,7 +43,8 @@ public class CriteriaItemService {
     @Transactional
     public void updateAndConfirmCriteriaItems(Long projectId, Long userId, UpdateCriteriaItemRequest request) {
         projectService.getOwnedProject(projectId, userId);
-        CriteriaVersion version = criteriaVersionService.getDraftCriteriaVersion(request.criteriaId());
+        CriteriaVersion version = criteriaVersionService.getDraftCriteriaVersionForUpdate(projectId,
+                request.criteriaId());
         if (!projectId.equals(version.getProject().getId())) {
             throw new GeneralException(ErrorStatus.CRITERIA_VERSION_NOT_FOUND);
         }

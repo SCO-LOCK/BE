@@ -7,6 +7,7 @@ import com.scolock.BE_SCOLOCK.global.apiPayload.code.status.ErrorStatus;
 import com.scolock.BE_SCOLOCK.global.exception.GeneralException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -21,8 +22,9 @@ public class CriteriaVersionService {
                 .orElseThrow(() -> new GeneralException(ErrorStatus.CRITERIA_VERSION_NOT_FOUND));
     }
 
-    public CriteriaVersion getDraftCriteriaVersion(Long criteriaId) {
-        CriteriaVersion version = criteriaVersionRepository.findById(criteriaId)
+    @Transactional(propagation = Propagation.MANDATORY)
+    public CriteriaVersion getDraftCriteriaVersionForUpdate(Long projectId, Long criteriaId) {
+        CriteriaVersion version = criteriaVersionRepository.findByIdAndProject_Id(criteriaId, projectId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.CRITERIA_VERSION_NOT_FOUND));
         if (version.getStatus() != CriteriaVersionStatus.DRAFT) {
             throw new GeneralException(ErrorStatus.CRITERIA_VERSION_NOT_DRAFT);
