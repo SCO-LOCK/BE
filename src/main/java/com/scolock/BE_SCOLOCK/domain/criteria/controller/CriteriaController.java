@@ -19,10 +19,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Criteria", description = "제작 기준 관련 API")
 @RestController
+@RequestMapping("/projects/{projectId}/criteria")
 @RequiredArgsConstructor
 public class CriteriaController {
 
@@ -50,14 +52,14 @@ public class CriteriaController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiResponse.class)))
 
     })
-    @GetMapping("/projects/{projectId}/criteria")
+    @GetMapping
     public ApiResponse<CriteriaListResponse> list(
             @Parameter(description = "제작 기준 목록을 조회할 프로젝트 ID (양의 정수)", example = "1", required = true)
             @PathVariable("projectId") @Positive(message = "프로젝트 ID는 양수여야 합니다.") Long projectId) {
         return ApiResponse.onSuccess(criteriaItemService.getLatestCriteriaItems(projectId, TEMPORARY_USER_ID));
     }
 
-    @PutMapping("/projects/{projectId}/criteria/confirm")
+    @PutMapping("/confirm")
     @Operation(summary = "제작 기준 항목 수정")
     public ApiResponse<Void> updateCriteriaItem(@PathVariable("projectId") @Positive Long projectId,
                                                 @Valid @RequestBody UpdateCriteriaItemRequest request) {
