@@ -26,16 +26,18 @@ public class CriteriaExtractionService {
 
     @Transactional(readOnly = true)
     public ExtractionResponse getExtraction(Long projectId, Long extractionRunId, Long userId) {
-        projectService.getOwnedProject(projectId, userId);
-        var run = criteriaExtractionRunRepository.findByIdAndCriteriaVersionProjectId(extractionRunId, projectId)
-                .orElseThrow(() -> new GeneralException(ErrorStatus.EXTRACTION_NOT_FOUND));
+        var run = criteriaExtractionRunRepository.findOwnedRunStatus(extractionRunId, projectId, userId)
+                .orElseThrow(() -> {
+                    projectService.getOwnedProject(projectId, userId);
+                    return new GeneralException(ErrorStatus.EXTRACTION_NOT_FOUND);
+                });
         List<ExtractionResponse.Item> candidates = run.getStatus() == AiRunStatus.COMPLETED
-                ? criteriaItemRepository.findAllByCriteriaVersionIdOrderByItemOrderAsc(run.getCriteriaVersion().getId())
+                ? criteriaItemRepository.findAllByCriteriaVersionIdOrderByItemOrderAsc(run.getCriteriaVersionId())
                 .stream()
                 .map(ExtractionResponse.Item::from)
                 .toList()
                 : List.of();
-        return new ExtractionResponse(run.getId(), run.getStatus(), candidates, run.getErrorCode(),
+        return new ExtractionResponse(extractionRunId, run.getStatus(), candidates, run.getErrorCode(),
                 run.getErrorMessage());
     }
 

@@ -138,6 +138,8 @@ class CriteriaExtractionApiTests {
         mvc.perform(get(ENDPOINT + "/100")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("PENDING"))
                 .andExpect(jsonPath("$.data.items").isEmpty());
+        mvc.perform(get("/projects/2/criteria/extractions/100")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("PROJECT404"));
         db.update("insert into projects(id,owner_id,name,created_at,updated_at) values(2,1,'다른 프로젝트',now(),now())");
         mvc.perform(get("/projects/2/criteria/extractions/100")).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("EXTRACTION404"));
