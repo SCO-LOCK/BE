@@ -28,6 +28,12 @@ public enum ErrorStatus implements BaseErrorCode {
     // REQUEST
     CLIENT_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "REQUEST404", "요청 사항을 찾을 수 없습니다."),
 
+    CONCURRENT_TASK(HttpStatus.CONFLICT, "CONCURRENT_TASK", "진행 중인 AI 작업이 있습니다."),
+    RATE_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMIT_EXCEEDED", "24시간 추출 호출 한도에 도달했습니다."),
+    RETRY_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "RETRY_LOCKED", "실패 재시도 횟수를 소진했습니다. 24시간 후 다시 시도해 주세요."),
+    OPERATION_NOT_ALLOWED(HttpStatus.CONFLICT, "OPERATION_NOT_ALLOWED", "이미 추출 또는 확정된 제작 기준입니다."),
+    PROCESSING_BUDGET_EXCEEDED(HttpStatus.CONTENT_TOO_LARGE, "PROCESSING_BUDGET_EXCEEDED", "AI 입력 처리 예산을 초과했습니다."),
+
     // CRITERIA
     UNSUPPORTED_FILE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_FILE", "지원하지 않는 파일 형식 또는 구조입니다."),
     FILE_PARSE_FAILED(HttpStatus.BAD_REQUEST, "FILE_PARSE_FAILED", "첨부파일의 내용을 읽을 수 없습니다."),

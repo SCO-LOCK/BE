@@ -38,7 +38,7 @@ public class CriteriaItem extends BaseEntity {
     @Column(name = "item_order", nullable = false)
     private Integer itemOrder;
 
-    @Column(nullable = false, length = 200)
+    @Column(nullable = false, length = 30)
     private String title;
 
     @Column(nullable = false, columnDefinition = "text")
@@ -51,5 +51,12 @@ public class CriteriaItem extends BaseEntity {
     public void update(String title, String content) {
         this.title = title;
         this.content = content;
+      
+    public CriteriaItem(CriteriaVersion version, int order, String title, String content, String sourceIds) {
+        this.criteriaVersion = version;
+        this.itemOrder = order;
+        this.title = title;
+        this.content = content;
+        this.sourceIds = sourceIds;
     }
 }

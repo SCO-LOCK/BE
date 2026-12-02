@@ -77,6 +77,14 @@ ALTER TABLE criteria_files MODIFY text_extraction_status
     ENUM('COMPLETED', 'FAILED', 'PENDING', 'NOT_APPLICABLE') NOT NULL DEFAULT 'PENDING';
 ```
 
+## 프로젝트 AI 제작 기준 추출
+
+`POST /projects/{projectId}/criteria/extractions`를 본문 없이 호출하면 서버가 최신 제작 기준 초안의 추출 작업을 접수합니다. HTTP 202 응답의 `data.extractionRunId`는 별도 상태·결과 조회에 사용할 ID입니다. 같은 제출을 재전송할 때는 선택 헤더 `Idempotency-Key`를 재사용하고, 실패 후 수동 재시도에는 새 키를 사용합니다.
+
+작업은 원문, TXT·MD·PDF의 전체 추출 텍스트, JPG·PNG 이미지 콘텐츠를 사용합니다. 처리 예산의 기본값은 원문과 문서 합계 UTF-8 48,000바이트 및 이미지 4장입니다. 배포 환경에서 `app.criteria.max-text-bytes`, `app.criteria.max-images`, `app.criteria.timeout`으로 조정할 수 있습니다.
+
+후보를 모두 저장하면 제작 기준은 검토 가능한 초안 상태가 됩니다. 추출 성공·실패와 관계없이 최초 입력 텍스트, 첨부파일, 문서에서 추출한 텍스트를 보존합니다. 사용자당 동시 AI 작업은 한 건이며, 로그인 연동 전에는 기존 API와 동일하게 사용자 ID 1을 사용합니다.
+
 ## Swagger API 문서
 
 - `springdoc-openapi-starter-webmvc-ui:3.2.0`을 사용합니다.

@@ -17,4 +17,6 @@ public interface AnalysisRunRepository extends JpaRepository<RequestAnalysisRun,
             AiRunStatus status
     ) {
     }
+
+    boolean existsByClientRequestProjectOwnerIdAndStatusIn(Long ownerId, Collection<AiRunStatus> statuses);
 }
