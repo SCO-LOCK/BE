@@ -156,7 +156,7 @@ Table criteria_items {
   id bigint [pk, increment]
   criteria_version_id bigint [not null]
   item_order int [not null]
-  title varchar(200) [not null]
+  title varchar(30) [not null]
   content text [not null]
   source_ids json [note: '이 카드를 추출한 입력 텍스트·첨부파일의 출처 ID 배열']
   created_at datetime [not null]

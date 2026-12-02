@@ -36,7 +36,7 @@ public class CriteriaItem extends BaseEntity {
     @Column(name = "item_order", nullable = false)
     private Integer itemOrder;
 
-    @Column(nullable = false, length = 200)
+    @Column(nullable = false, length = 30)
     private String title;
 
     @Column(nullable = false, columnDefinition = "text")

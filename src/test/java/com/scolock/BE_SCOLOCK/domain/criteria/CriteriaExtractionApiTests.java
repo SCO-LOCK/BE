@@ -110,6 +110,24 @@ class CriteriaExtractionApiTests {
     }
 
     @ParameterizedTest
+    @ValueSource(ints = {30, 31})
+    void enforcesTitleLengthLimit(int length) throws Exception {
+        String title = "가".repeat(length);
+        when(model.call(any(Prompt.class))).thenReturn(response("""
+                {"baseline_candidates":[{"title":"%s","content":"흰색으로 확정","source_ids":["source-text"]}]}
+                """.formatted(title)));
+        long id = submit();
+        if (length == 30) {
+            awaitStatus(id, "COMPLETED");
+            assertThat(db.queryForObject("select title from criteria_items", String.class)).isEqualTo(title);
+        } else {
+            awaitStatus(id, "FAILED");
+            assertThat(runs.findById(id).orElseThrow().getErrorCode()).isEqualTo("AI_OUTPUT_INVALID");
+            assertThat(db.queryForObject("select count(*) from criteria_items", Integer.class)).isZero();
+        }
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"[]", "[null]", "[{\"title\":\"비율\",\"content\":\"9:16\"},{\"title\":\" \",\"content\":\"15초\"}]",
             "[{\"title\":\"비율\",\"content\":\"9:16\",\"source_ids\":[\"other-project\"]}]"})
     void invalidOutputsFailWithoutSavingAnyCards(String candidates) throws Exception {
