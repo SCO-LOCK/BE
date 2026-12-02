@@ -35,6 +35,7 @@ public enum ErrorStatus implements BaseErrorCode {
     PROCESSING_BUDGET_EXCEEDED(HttpStatus.CONTENT_TOO_LARGE, "PROCESSING_BUDGET_EXCEEDED", "AI 입력 처리 예산을 초과했습니다."),
 
     // CRITERIA
+    EXTRACTION_NOT_FOUND(HttpStatus.NOT_FOUND, "EXTRACTION404", "제작 기준 추출 실행을 찾을 수 없습니다."),
     UNSUPPORTED_FILE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_FILE", "지원하지 않는 파일 형식 또는 구조입니다."),
     FILE_PARSE_FAILED(HttpStatus.BAD_REQUEST, "FILE_PARSE_FAILED", "첨부파일의 내용을 읽을 수 없습니다."),
     CRITERIA_VERSION_NOT_FOUND(HttpStatus.NOT_FOUND, "CRITERIA404", "제작 기준 버전을 찾을 수 없습니다."),

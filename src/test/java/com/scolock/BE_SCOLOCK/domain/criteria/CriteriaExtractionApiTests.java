@@ -37,6 +37,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -88,12 +89,31 @@ class CriteriaExtractionApiTests {
         long id;
         try {
             id = submit();
+            awaitStatus(id, "PROCESSING");
+            mvc.perform(get(ENDPOINT + "/{id}", id))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.status").value("PROCESSING"))
+                    .andExpect(jsonPath("$.data.items").isEmpty());
             assertThat(submit()).isEqualTo(id);
             mvc.perform(post(ENDPOINT)).andExpect(status().isConflict());
         } finally {
             release.countDown();
         }
         awaitStatus(id, "COMPLETED");
+        mvc.perform(get(ENDPOINT + "/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.extractionRunId").value(id))
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.items.length()").value(2))
+                .andExpect(jsonPath("$.data.errorCode").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.message").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.items[0].length()").value(4))
+                .andExpect(jsonPath("$.data.items[0].id").isNumber())
+                .andExpect(jsonPath("$.data.items[0].itemOrder").value(1))
+                .andExpect(jsonPath("$.data.items[0].title").value("비율"))
+                .andExpect(jsonPath("$.data.items[0].content").value("9:16"))
+                .andExpect(jsonPath("$.data.items[1].itemOrder").value(2))
+                .andExpect(jsonPath("$.data.items[1].title").value("영상 길이"));
         assertThat(db.queryForList("select content from criteria_items order by item_order", String.class))
                 .containsExactly("9:16", "확인 필요: 원문은 15초, PDF는 30초입니다.");
         assertThat(db.queryForObject("select source_text from criteria_versions", String.class)).isEqualTo(TEXT);
@@ -107,6 +127,26 @@ class CriteriaExtractionApiTests {
         verify(model).call(prompt.capture());
         assertThat(prompt.getValue().getInstructions().get(1).getText())
                 .contains(TEXT, "길이 30초 확정", "source-file-7").doesNotContain("private-key", "brief.pdf", "관리용 프로젝트명");
+    }
+
+    @Test
+    void pollingChecksProjectAndRunTogether() throws Exception {
+        db.update("""
+                insert into criteria_extraction_runs(id,criteria_version_id,status,created_at,updated_at)
+                values(100,1,'PENDING',now(),now())
+                """);
+        mvc.perform(get(ENDPOINT + "/100")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("PENDING"))
+                .andExpect(jsonPath("$.data.items").isEmpty());
+        mvc.perform(get("/projects/2/criteria/extractions/100")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("PROJECT404"));
+        db.update("insert into projects(id,owner_id,name,created_at,updated_at) values(2,1,'다른 프로젝트',now(),now())");
+        mvc.perform(get("/projects/2/criteria/extractions/100")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("EXTRACTION404"));
+        db.update("insert into users(id,kakao_id,created_at,updated_at) values(2,2,now(),now())");
+        db.update("update projects set owner_id=2 where id=1");
+        mvc.perform(get(ENDPOINT + "/100")).andExpect(status().isForbidden());
+        verifyNoInteractions(model);
     }
 
     @ParameterizedTest
@@ -134,7 +174,12 @@ class CriteriaExtractionApiTests {
         when(model.call(any(Prompt.class))).thenReturn(response("{\"baseline_candidates\":" + candidates + "}"));
         long id = submit();
         awaitStatus(id, "FAILED");
-        assertThat(runs.findById(id).orElseThrow().getErrorCode()).isEqualTo("AI_OUTPUT_INVALID");
+        mvc.perform(get(ENDPOINT + "/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("FAILED"))
+                .andExpect(jsonPath("$.data.errorCode").value("AI_OUTPUT_INVALID"))
+                .andExpect(jsonPath("$.data.message").isNotEmpty())
+                .andExpect(jsonPath("$.data.items").isEmpty());
         assertThat(db.queryForObject("select count(*) from criteria_items", Integer.class)).isZero();
         assertThat(db.queryForObject("select source_text from criteria_versions", String.class)).isEqualTo(TEXT);
         assertThat(db.queryForObject("select extracted_text from criteria_files", String.class)).isEqualTo("길이 30초 확정");
