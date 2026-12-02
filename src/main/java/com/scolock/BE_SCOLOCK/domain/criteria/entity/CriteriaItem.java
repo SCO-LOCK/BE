@@ -51,7 +51,8 @@ public class CriteriaItem extends BaseEntity {
     public void update(String title, String content) {
         this.title = title;
         this.content = content;
-      
+    }
+
     public CriteriaItem(CriteriaVersion version, int order, String title, String content, String sourceIds) {
         this.criteriaVersion = version;
         this.itemOrder = order;
