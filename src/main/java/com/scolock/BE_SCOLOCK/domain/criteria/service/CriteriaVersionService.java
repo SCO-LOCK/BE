@@ -23,8 +23,8 @@ public class CriteriaVersionService {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public CriteriaVersion getDraftCriteriaVersionForUpdate(Long projectId, Long criteriaId) {
-        CriteriaVersion version = criteriaVersionRepository.findByIdAndProject_Id(criteriaId, projectId)
+    public CriteriaVersion getDraftCriteriaVersionForUpdate(Long projectId) {
+        CriteriaVersion version = criteriaVersionRepository.findTopByProjectIdOrderByVersionNoDesc(projectId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.CRITERIA_VERSION_NOT_FOUND));
         if (version.getStatus() != CriteriaVersionStatus.DRAFT) {
             throw new GeneralException(ErrorStatus.CRITERIA_VERSION_NOT_DRAFT);

@@ -11,10 +11,8 @@ import java.util.List;
 
 @Schema(description = "제작 기준 항목 일괄 수정 요청")
 public record UpdateCriteriaItemRequest(
-        @Schema(description = "제작기준버전 ID", example = "1")
-        @NotNull @Positive Long criteriaId,
         @Schema(description = "수정할 제작 기준 항목 목록")
-        @NotEmpty(message = "제작 기준 항목은 하나 이상 필요합니다.")
+        @NotEmpty(message = "해당 프로젝트의 모든 제작 기준이 필요합니다.")
         List<@NotNull @Valid Item> items
 
 ) {

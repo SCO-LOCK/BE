@@ -43,11 +43,7 @@ public class CriteriaItemService {
     @Transactional
     public void updateAndConfirmCriteriaItems(Long projectId, Long userId, UpdateCriteriaItemRequest request) {
         projectService.getOwnedProject(projectId, userId);
-        CriteriaVersion version = criteriaVersionService.getDraftCriteriaVersionForUpdate(projectId,
-                request.criteriaId());
-        if (!projectId.equals(version.getProject().getId())) {
-            throw new GeneralException(ErrorStatus.CRITERIA_VERSION_NOT_FOUND);
-        }
+        CriteriaVersion version = criteriaVersionService.getDraftCriteriaVersionForUpdate(projectId);
 
         Map<Long, CriteriaItem> itemsById = criteriaItemRepository
                 .findAllByCriteriaVersionIdOrderByItemOrderAsc(version.getId())

@@ -67,7 +67,7 @@ class CriteriaItemUpdateApiTests {
         Timestamp originalChangedItemTimestamp = updatedAt(101);
         Timestamp originalUnchangedItemTimestamp = updatedAt(102);
 
-        updateItems(1, 10, 102, 101)
+        updateItems(1, 102, 101)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("COMMON200"));
 
@@ -78,8 +78,9 @@ class CriteriaItemUpdateApiTests {
                 .containsEntry("content", "30 seconds");
         assertThat(updatedAt(101)).isAfter(originalChangedItemTimestamp);
         assertThat(updatedAt(102)).isEqualTo(originalUnchangedItemTimestamp);
-        assertThat(jdbc.queryForMap("select status, confirmed_at from criteria_versions where id = 10"))
+        assertThat(jdbc.queryForMap("select status, confirmed_at, version_no from criteria_versions where id = 10"))
                 .containsEntry("status", "CONFIRMED")
+                .containsEntry("version_no", 2)
                 .hasEntrySatisfying("confirmed_at", value -> assertThat(value).isNotNull());
     }
 
@@ -91,7 +92,7 @@ class CriteriaItemUpdateApiTests {
         mockMvc.perform(put("/projects/{projectId}/criteria/confirm", 1)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"criteriaId":10,"items":[
+                                {"items":[
                                   {"id":101,"title":"Length","content":"15 seconds"},
                                   {"id":102,"title":"Aspect ratio","content":"16:9"}
                                 ]}
@@ -113,7 +114,7 @@ class CriteriaItemUpdateApiTests {
     })
     void rejectsDuplicateAndForeignItemIdsWithoutChangingTheDraft(int secondItemId, int expectedStatus)
             throws Exception {
-        updateItems(1, 10, 101, secondItemId)
+        updateItems(1, 101, secondItemId)
                 .andExpect(status().is(expectedStatus));
 
         entityManager.flush();
@@ -127,31 +128,39 @@ class CriteriaItemUpdateApiTests {
 
     @Test
     void rejectsAnIncompleteItemList() throws Exception {
-        updateItems(1, 10, 101)
+        updateItems(1, 101)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("COMMON400"));
     }
 
     @Test
-    void rejectsEditingAConfirmedVersion() throws Exception {
-        updateItems(1, 20, 101)
+    void rejectsWhenTheLatestVersionIsConfirmedEvenWithAnOlderDraft() throws Exception {
+        jdbc.update("update criteria_versions set status = 'DRAFT' where id = 20");
+        jdbc.update("update criteria_versions set status = 'CONFIRMED' where id = 10");
+
+        updateItems(1, 101, 102)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CRITERIA409_NOT_DRAFT"));
     }
 
     @Test
-    void rejectsADraftFromAnotherProject() throws Exception {
-        updateItems(1, 30, 301)
+    void rejectsAProjectWithoutACriteriaVersion() throws Exception {
+        jdbc.update("""
+                insert into projects (id, owner_id, name, created_at, updated_at)
+                values (3, 1, 'Project without criteria', current_timestamp, current_timestamp)
+                """);
+
+        updateItems(3, 101)
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("CRITERIA404"));
     }
 
     @Test
     void rejectsEditingAnotherUsersProject() throws Exception {
-        updateItems(2, 30, 301).andExpect(status().isForbidden());
+        updateItems(2, 301).andExpect(status().isForbidden());
     }
 
-    private ResultActions updateItems(int projectId, int versionId, int... itemIds) throws Exception {
+    private ResultActions updateItems(int projectId, int... itemIds) throws Exception {
         var items = new java.util.StringJoiner(",");
         for (int itemId : itemIds) {
             items.add(itemId == 102
@@ -165,8 +174,8 @@ class CriteriaItemUpdateApiTests {
         return mockMvc.perform(put("/projects/{projectId}/criteria/confirm", projectId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"criteriaId":%d,"items":[%s]}
-                        """.formatted(versionId, items)));
+                        {"items":[%s]}
+                        """.formatted(items)));
     }
 
     private Timestamp updatedAt(int itemId) {
