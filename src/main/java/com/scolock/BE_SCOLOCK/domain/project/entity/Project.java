@@ -1,5 +1,6 @@
 package com.scolock.BE_SCOLOCK.domain.project.entity;
 
+import com.scolock.BE_SCOLOCK.domain.guest.entity.GuestUser;
 import com.scolock.BE_SCOLOCK.domain.user.entity.User;
 import com.scolock.BE_SCOLOCK.global.entity.BaseEntity;
 import jakarta.persistence.Column;
@@ -29,9 +30,13 @@ public class Project extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "owner_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "owner_id")
     private User owner;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "guest_owner_id", nullable = false)
+    private GuestUser guestOwner;
 
     @Column(name = "name", nullable = false, length = 30)
     private String name;
@@ -41,11 +46,11 @@ public class Project extends BaseEntity {
 
     @Builder
     public Project(
-            User owner,
+            GuestUser guestOwner,
             String name,
             String clientName
     ) {
-        this.owner = owner;
+        this.guestOwner = guestOwner;
         this.name = name;
         this.clientName = clientName;
     }
