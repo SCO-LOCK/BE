@@ -11,7 +11,7 @@ import com.scolock.BE_SCOLOCK.domain.criteria.enums.CriteriaVersionStatus;
 import com.scolock.BE_SCOLOCK.domain.criteria.enums.ExtractionStatus;
 import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
 import com.scolock.BE_SCOLOCK.domain.request.entity.ClientRequest;
-import com.scolock.BE_SCOLOCK.domain.user.entity.User;
+import com.scolock.BE_SCOLOCK.domain.guest.entity.GuestUser;
 import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
@@ -34,8 +34,8 @@ class EntityMappingTests {
 
     @Test
     void persistsAllEntitiesWithRelationshipsDefaultsAuditingAndJson() {
-        User user = persist(User.builder().kakaoId(100L).build());
-        Project project = persist(Project.builder().owner(user).name("프로젝트").build());
+        GuestUser guest = persist(GuestUser.create());
+        Project project = persist(Project.builder().guestOwner(guest).name("프로젝트").build());
         CriteriaVersion version = persist(CriteriaVersion.builder()
                 .project(project).versionNo(1).sourceText("제작 기준").build());
         CriteriaFile file = persist(CriteriaFile.builder().criteriaVersion(version)
@@ -60,7 +60,7 @@ class EntityMappingTests {
         assertThat(loaded.getClassification()).isEqualTo(RequestAnalysisClassification.MISSING_INFO);
         assertThat(loadedRun.getResultJson()).isEqualTo(json);
         assertThat(loadedRun.getStatus()).isEqualTo(AiRunStatus.PENDING);
-        assertThat(loadedRun.getClientRequest().getProject().getOwner().getKakaoId()).isEqualTo(100L);
+        assertThat(loadedRun.getClientRequest().getProject().getGuestOwner().getId()).isEqualTo(guest.getId());
         CriteriaVersion loadedVersion = loadedRun.getCriteriaVersion();
         assertThat(loadedVersion.getId()).isEqualTo(version.getId());
         assertThat(loadedVersion.getSourceText()).isEqualTo("제작 기준");
@@ -68,8 +68,8 @@ class EntityMappingTests {
         assertThat(loadedVersion.getConfirmedAt()).isNull();
         assertThat(entityManager.find(CriteriaFile.class, file.getId()).getTextExtractionStatus())
                 .isEqualTo(ExtractionStatus.PENDING);
-        assertThat(user.getCreatedAt()).isNotNull();
-        assertThat(user.getUpdatedAt()).isNotNull();
+        assertThat(guest.getCreatedAt()).isNotNull();
+        assertThat(guest.getUpdatedAt()).isNotNull();
         assertThat(project.getCreatedAt()).isNotNull();
         assertThat(project.getUpdatedAt()).isNotNull();
         assertThat(version.getCreatedAt()).isNotNull();
@@ -84,8 +84,8 @@ class EntityMappingTests {
 
     @Test
     void mapsMultipleExtractionRunsForOneCriteriaVersion() {
-        User user = persist(User.builder().kakaoId(100L).build());
-        Project project = persist(Project.builder().owner(user).name("프로젝트").build());
+        GuestUser guest = persist(GuestUser.create());
+        Project project = persist(Project.builder().guestOwner(guest).name("프로젝트").build());
         CriteriaVersion version = persist(CriteriaVersion.builder().project(project).versionNo(1).build());
         entityManager.flush();
         entityManager.createNativeQuery("""
@@ -103,8 +103,8 @@ class EntityMappingTests {
 
     @Test
     void enforcesCriteriaItemOrderPerVersion() {
-        User user = persist(User.builder().kakaoId(100L).build());
-        Project project = persist(Project.builder().owner(user).name("프로젝트").build());
+        GuestUser guest = persist(GuestUser.create());
+        Project project = persist(Project.builder().guestOwner(guest).name("프로젝트").build());
         CriteriaVersion first = persist(CriteriaVersion.builder().project(project).versionNo(1).build());
         CriteriaVersion second = persist(CriteriaVersion.builder().project(project).versionNo(2).build());
         String insert = """
@@ -126,8 +126,8 @@ class EntityMappingTests {
 
     @Test
     void rejectsInvalidAiRunStatusWrittenWithSql() {
-        User user = persist(User.builder().kakaoId(100L).build());
-        Project project = persist(Project.builder().owner(user).name("프로젝트").build());
+        GuestUser guest = persist(GuestUser.create());
+        Project project = persist(Project.builder().guestOwner(guest).name("프로젝트").build());
         CriteriaVersion version = persist(CriteriaVersion.builder().project(project).versionNo(1).build());
         ClientRequest request = persist(ClientRequest.builder().project(project).requestText("요청").build());
         RequestAnalysisRun run = persist(RequestAnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
@@ -142,18 +142,15 @@ class EntityMappingTests {
     }
 
     @Test
-    void rejectsDuplicateKakaoId() {
-        persist(User.builder().kakaoId(100L).build());
-        assertThatThrownBy(() -> {
-            persist(User.builder().kakaoId(100L).build());
-            entityManager.flush();
-        }).isInstanceOf(PersistenceException.class);
+    void excludesUserFromGuestPersistence() {
+        assertThat(entityManager.getMetamodel().getEntities())
+                .noneMatch(entity -> entity.getName().equals("User"));
     }
 
     @Test
     void rejectsDuplicateVersionNumberWithinProject() {
-        User user = persist(User.builder().kakaoId(100L).build());
-        Project project = persist(Project.builder().owner(user).name("프로젝트").build());
+        GuestUser guest = persist(GuestUser.create());
+        Project project = persist(Project.builder().guestOwner(guest).name("프로젝트").build());
         persist(CriteriaVersion.builder().project(project).versionNo(1).build());
         assertThatThrownBy(() -> {
             persist(CriteriaVersion.builder().project(project).versionNo(1).build());
@@ -163,8 +160,8 @@ class EntityMappingTests {
 
     @Test
     void rejectsNullSuggestedQuestionInDatabase() {
-        User user = persist(User.builder().kakaoId(100L).build());
-        Project project = persist(Project.builder().owner(user).name("프로젝트").build());
+        GuestUser guest = persist(GuestUser.create());
+        Project project = persist(Project.builder().guestOwner(guest).name("프로젝트").build());
         CriteriaVersion version = persist(CriteriaVersion.builder().project(project).versionNo(1).build());
         ClientRequest request = persist(ClientRequest.builder().project(project).requestText("요청").build());
         RequestAnalysisRun run = persist(RequestAnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
@@ -182,8 +179,8 @@ class EntityMappingTests {
 
     @Test
     void rejectsDuplicateItemOrderWithinAnalysis() {
-        User user = persist(User.builder().kakaoId(100L).build());
-        Project project = persist(Project.builder().owner(user).name("프로젝트").build());
+        GuestUser guest = persist(GuestUser.create());
+        Project project = persist(Project.builder().guestOwner(guest).name("프로젝트").build());
         CriteriaVersion version = persist(CriteriaVersion.builder().project(project).versionNo(1).build());
         ClientRequest request = persist(ClientRequest.builder().project(project).requestText("요청").build());
         RequestAnalysisRun run = persist(RequestAnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
@@ -199,14 +196,14 @@ class EntityMappingTests {
     }
 
     @Test
-    void preventsDeletingReferencedUser() {
-        User user = persist(User.builder().kakaoId(100L).build());
-        persist(Project.builder().owner(user).name("프로젝트").build());
+    void preventsDeletingReferencedGuest() {
+        GuestUser guest = persist(GuestUser.create());
+        persist(Project.builder().guestOwner(guest).name("프로젝트").build());
         entityManager.flush();
         entityManager.clear();
-        User referencedUser = entityManager.find(User.class, user.getId());
+        GuestUser referencedGuest = entityManager.find(GuestUser.class, guest.getId());
         assertThatThrownBy(() -> {
-            entityManager.remove(referencedUser);
+            entityManager.remove(referencedGuest);
             entityManager.flush();
         }).isInstanceOf(PersistenceException.class);
     }
