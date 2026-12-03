@@ -11,13 +11,14 @@ public class GuestSessionCookieConfig {
 
     @Bean
     DefaultCookieSerializer guestSessionCookieSerializer(
-            @Value("${app.guest.cookie-secure:true}") boolean secure) {
+            @Value("${app.guest.cookie-secure:true}") boolean secure,
+            @Value("${app.guest.cookie-same-site:Lax}") String sameSite) {
         var cookie = new DefaultCookieSerializer();
         cookie.setCookieName("SCOLOCK_SESSION");
         cookie.setCookiePath("/");
         cookie.setUseHttpOnlyCookie(true);
         cookie.setUseSecureCookie(secure);
-        cookie.setSameSite("Lax");
+        cookie.setSameSite(sameSite);
         cookie.setCookieMaxAge(Math.toIntExact(Duration.ofDays(7).toSeconds()));
         return cookie;
     }
