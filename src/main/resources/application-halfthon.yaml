@@ -13,5 +13,16 @@ spring:
       hibernate:
         format_sql: true
 
+  session:
+    timeout: 7d
+    jdbc:
+      initialize-schema: never
+
+app:
+  guest:
+    cookie-secure: ${GUEST_COOKIE_SECURE:true}
+    cookie-same-site: ${GUEST_COOKIE_SAME_SITE:Lax}
+    allowed-origins: ${GUEST_ALLOWED_ORIGINS:http://localhost:3000}
+
 server:
   port: ${PORT:8081}

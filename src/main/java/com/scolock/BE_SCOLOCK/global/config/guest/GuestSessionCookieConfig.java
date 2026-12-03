@@ -1,0 +1,20 @@
+package com.scolock.BE_SCOLOCK.global.config.guest;
+
+import java.time.Duration;
+import lombok.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.session.web.http.DefaultCookieSerializer;
+
+public class GuestSessionCookieConfig {
+    @Bean
+    DefaultCookieSerializer guestSessionCookieSerializer(@Value("${app.guest.cookie-secure:true}") boolean secure) {
+        var cookie = new DefaultCookieSerializer();
+        cookie.setCookieName("SCOLOCK_SESSION");
+        cookie.setCookiePath("/");
+        cookie.setUseHttpOnlyCookie(true);
+        cookie.setUseSecureCookie(secure);
+        cookie.setSameSite("Lax");
+        cookie.setCookieMaxAge(Math.toIntExact(Duration.ofDays(7).toSeconds()));
+        return cookie;
+    }
+}
