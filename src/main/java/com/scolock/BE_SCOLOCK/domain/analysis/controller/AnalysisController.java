@@ -32,7 +32,7 @@ public class AnalysisController {
 
     @Operation(summary = "요청 사항 분석 생성",
             description = "유효한 게스트 세션이 필요합니다. "
-                    + "ID 1 사용자가 소유한 프로젝트의 최신 제작 기준으로 요청 사항을 비동기 분석합니다. "
+                    + "사용자가 소유한 프로젝트의 최신 제작 기준으로 요청 사항을 비동기 분석합니다. "
                     + "요청 본문은 필요하지 않으며, 분석 완료를 기다리지 않고 생성된 분석 ID를 반환합니다. "
                     + "동일한 요청 사항에 대기 중이거나 진행 중이거나 완료된 분석이 있으면 새 분석을 생성할 수 없습니다.")
     @ApiResponses({
@@ -118,22 +118,22 @@ public class AnalysisController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
                     description = "분석 상태 및 결과 조회 성공", useReturnTypeSchema = true,
                     content = @Content(mediaType = "application/json", examples = {
-                                    @ExampleObject(name = "대기 중", value = """
-                                            {"code":"COMMON200","message":"요청이 성공했습니다.","data":{"id":1,"status":"PENDING","reviewCount":0,"items":[],"errorCode":null,"message":null}}
-                                            """),
-                                    @ExampleObject(name = "분석 중", value = """
-                                            {"code":"COMMON200","message":"요청이 성공했습니다.","data":{"id":1,"status":"PROCESSING","reviewCount":0,"items":[],"errorCode":null,"message":null}}
-                                            """),
-                                    @ExampleObject(name = "분석 완료", value = """
-                                            {"code":"COMMON200","message":"요청이 성공했습니다.","data":{"id":1,"status":"COMPLETED","reviewCount":1,"items":[{"id":1,"itemOrder":1,"title":"버튼 색상 확인","classification":"MISSING_INFO","criteriaEvidence":null,"requestExcerpt":"버튼 색상을 변경해 주세요.","reason":"변경할 색상이 지정되지 않았습니다.","suggestedQuestion":"버튼을 어떤 색상으로 변경할까요?"}],"errorCode":null,"message":null}}
-                                            """),
-                                    @ExampleObject(name = "확인 사항 없음", value = """
-                                            {"code":"COMMON200","message":"요청이 성공했습니다.","data":{"id":1,"status":"COMPLETED","reviewCount":0,"items":[],"errorCode":null,"message":null}}
-                                            """),
-                                    @ExampleObject(name = "분석 실패", value = """
-                                            {"code":"COMMON200","message":"요청이 성공했습니다.","data":{"id":1,"status":"FAILED","reviewCount":0,"items":[],"errorCode":"ANALYSIS_EXECUTION_FAILED","message":"분석을 완료하지 못했습니다."}}
-                                            """)
-                            })),
+                            @ExampleObject(name = "대기 중", value = """
+                                    {"code":"COMMON200","message":"요청이 성공했습니다.","data":{"id":1,"status":"PENDING","reviewCount":0,"items":[],"errorCode":null,"message":null}}
+                                    """),
+                            @ExampleObject(name = "분석 중", value = """
+                                    {"code":"COMMON200","message":"요청이 성공했습니다.","data":{"id":1,"status":"PROCESSING","reviewCount":0,"items":[],"errorCode":null,"message":null}}
+                                    """),
+                            @ExampleObject(name = "분석 완료", value = """
+                                    {"code":"COMMON200","message":"요청이 성공했습니다.","data":{"id":1,"status":"COMPLETED","reviewCount":1,"items":[{"id":1,"itemOrder":1,"title":"버튼 색상 확인","classification":"MISSING_INFO","criteriaEvidence":null,"requestExcerpt":"버튼 색상을 변경해 주세요.","reason":"변경할 색상이 지정되지 않았습니다.","suggestedQuestion":"버튼을 어떤 색상으로 변경할까요?"}],"errorCode":null,"message":null}}
+                                    """),
+                            @ExampleObject(name = "확인 사항 없음", value = """
+                                    {"code":"COMMON200","message":"요청이 성공했습니다.","data":{"id":1,"status":"COMPLETED","reviewCount":0,"items":[],"errorCode":null,"message":null}}
+                                    """),
+                            @ExampleObject(name = "분석 실패", value = """
+                                    {"code":"COMMON200","message":"요청이 성공했습니다.","data":{"id":1,"status":"FAILED","reviewCount":0,"items":[],"errorCode":"ANALYSIS_EXECUTION_FAILED","message":"분석을 완료하지 못했습니다."}}
+                                    """)
+                    })),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
                     description = "유효하지 않은 분석 ID",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiResponse.class),
