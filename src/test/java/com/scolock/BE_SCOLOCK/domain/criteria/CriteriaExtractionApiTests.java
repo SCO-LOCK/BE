@@ -27,10 +27,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static com.scolock.BE_SCOLOCK.domain.GuestApiRequests.asGuest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
@@ -46,6 +48,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class CriteriaExtractionApiTests {
+
+    @Autowired
+    private JdbcIndexedSessionRepository sessions;
     private static final String ENDPOINT = "/projects/1/criteria/extractions";
     private static final String TEXT = "영상 길이는 15초, 비율은 9:16으로 확정";
     @Autowired MockMvc mvc;
@@ -57,11 +62,11 @@ class CriteriaExtractionApiTests {
     @BeforeEach
     void prepare() {
         for (String table : List.of("criteria_items", "criteria_files", "criteria_extraction_runs",
-                "criteria_versions", "projects", "users")) {
+                "criteria_versions", "projects", "guest_users")) {
             db.update("delete from " + table);
         }
-        db.update("insert into users(id,kakao_id,created_at,updated_at) values(1,1,now(),now())");
-        db.update("insert into projects(id,owner_id,name,created_at,updated_at) values(1,1,'관리용 프로젝트명',now(),now())");
+        db.update("insert into guest_users (id, created_at,updated_at) values(1, now(),now())");
+        db.update("insert into projects(id,guest_owner_id,name,created_at,updated_at) values(1,1,'관리용 프로젝트명',now(),now())");
         db.update("""
                 insert into criteria_versions(id,project_id,version_no,source_text,created_at,updated_at)
                 values(1,1,1,?,now(),now())
@@ -90,17 +95,17 @@ class CriteriaExtractionApiTests {
         try {
             id = submit();
             awaitStatus(id, "PROCESSING");
-            mvc.perform(get(ENDPOINT + "/{id}", id))
+            mvc.perform(get(ENDPOINT + "/{id}", id).with(asGuest(sessions, 1L)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.status").value("PROCESSING"))
                     .andExpect(jsonPath("$.data.items").isEmpty());
             assertThat(submit()).isEqualTo(id);
-            mvc.perform(post(ENDPOINT)).andExpect(status().isConflict());
+            mvc.perform(post(ENDPOINT).with(asGuest(sessions, 1L))).andExpect(status().isConflict());
         } finally {
             release.countDown();
         }
         awaitStatus(id, "COMPLETED");
-        mvc.perform(get(ENDPOINT + "/{id}", id))
+        mvc.perform(get(ENDPOINT + "/{id}", id).with(asGuest(sessions, 1L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.extractionRunId").value(id))
                 .andExpect(jsonPath("$.data.status").value("COMPLETED"))
@@ -122,7 +127,7 @@ class CriteriaExtractionApiTests {
                 select extracted_text from criteria_files where id=7 and delete_requested_at is null
                 """, String.class)).isEqualTo("길이 30초 확정");
         verifyNoInteractions(s3);
-        mvc.perform(post(ENDPOINT)).andExpect(status().isConflict());
+        mvc.perform(post(ENDPOINT).with(asGuest(sessions, 1L))).andExpect(status().isConflict());
         var prompt = ArgumentCaptor.forClass(Prompt.class);
         verify(model).call(prompt.capture());
         assertThat(prompt.getValue().getInstructions().get(1).getText())
@@ -135,17 +140,17 @@ class CriteriaExtractionApiTests {
                 insert into criteria_extraction_runs(id,criteria_version_id,status,created_at,updated_at)
                 values(100,1,'PENDING',now(),now())
                 """);
-        mvc.perform(get(ENDPOINT + "/100")).andExpect(status().isOk())
+        mvc.perform(get(ENDPOINT + "/100").with(asGuest(sessions, 1L))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("PENDING"))
                 .andExpect(jsonPath("$.data.items").isEmpty());
-        mvc.perform(get("/projects/2/criteria/extractions/100")).andExpect(status().isNotFound())
+        mvc.perform(get("/projects/2/criteria/extractions/100").with(asGuest(sessions, 1L))).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("PROJECT404"));
-        db.update("insert into projects(id,owner_id,name,created_at,updated_at) values(2,1,'다른 프로젝트',now(),now())");
-        mvc.perform(get("/projects/2/criteria/extractions/100")).andExpect(status().isNotFound())
+        db.update("insert into projects(id,guest_owner_id,name,created_at,updated_at) values(2,1,'다른 프로젝트',now(),now())");
+        mvc.perform(get("/projects/2/criteria/extractions/100").with(asGuest(sessions, 1L))).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("EXTRACTION404"));
-        db.update("insert into users(id,kakao_id,created_at,updated_at) values(2,2,now(),now())");
-        db.update("update projects set owner_id=2 where id=1");
-        mvc.perform(get(ENDPOINT + "/100")).andExpect(status().isForbidden());
+        db.update("insert into guest_users (id, created_at,updated_at) values(2, now(),now())");
+        db.update("update projects set guest_owner_id=2 where id=1");
+        mvc.perform(get(ENDPOINT + "/100").with(asGuest(sessions, 1L))).andExpect(status().isForbidden());
         verifyNoInteractions(model);
     }
 
@@ -174,7 +179,7 @@ class CriteriaExtractionApiTests {
         when(model.call(any(Prompt.class))).thenReturn(response("{\"baseline_candidates\":" + candidates + "}"));
         long id = submit();
         awaitStatus(id, "FAILED");
-        mvc.perform(get(ENDPOINT + "/{id}", id))
+        mvc.perform(get(ENDPOINT + "/{id}", id).with(asGuest(sessions, 1L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("FAILED"))
                 .andExpect(jsonPath("$.data.errorCode").value("AI_OUTPUT_INVALID"))
@@ -188,7 +193,7 @@ class CriteriaExtractionApiTests {
     @Test
     void unreadableAttachmentBlocksEntireSubmission() throws Exception {
         db.update("update criteria_files set text_extraction_status='FAILED'");
-        mvc.perform(post(ENDPOINT)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("FILE_PARSE_FAILED"));
+        mvc.perform(post(ENDPOINT).with(asGuest(sessions, 1L))).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("FILE_PARSE_FAILED"));
         assertThat(runs.count()).isZero();
         verifyNoInteractions(model);
     }
@@ -219,17 +224,17 @@ class CriteriaExtractionApiTests {
     void locksFurtherManualRetriesAfterThreeFailedAttempts() throws Exception {
         when(model.call(any(Prompt.class))).thenReturn(response("{\"baseline_candidates\":[]}"));
         for (int attempt = 1; attempt <= 3; attempt++) {
-            var body = mvc.perform(post(ENDPOINT)).andExpect(status().isAccepted())
+            var body = mvc.perform(post(ENDPOINT).with(asGuest(sessions, 1L))).andExpect(status().isAccepted())
                     .andReturn().getResponse().getContentAsString();
             awaitStatus(((Number) JsonPath.read(body, "$.data.extractionRunId")).longValue(), "FAILED");
         }
-        mvc.perform(post(ENDPOINT)).andExpect(status().isTooManyRequests())
+        mvc.perform(post(ENDPOINT).with(asGuest(sessions, 1L))).andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("RETRY_LOCKED"));
         assertThat(runs.count()).isEqualTo(3);
     }
 
     private long submit() throws Exception {
-        String body = mvc.perform(post(ENDPOINT).header("Idempotency-Key", "test-submit"))
+        String body = mvc.perform(post(ENDPOINT).with(asGuest(sessions, 1L)).header("Idempotency-Key", "test-submit"))
                 .andExpect(status().isAccepted()).andExpect(jsonPath("$.data.length()").value(1))
                 .andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(body, "$.data.extractionRunId")).longValue();

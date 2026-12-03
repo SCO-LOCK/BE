@@ -32,9 +32,9 @@ public class ExtractionPersistenceService {
 
     record Submission(Long id, ExtractionInput input) {}
 
-    public Submission submit(Long projectId, Long ownerId, String key, String model) {
-        taskGuard.lockOwner(ownerId);
-        projects.getOwnedProject(projectId, ownerId);
+    public Submission submit(Long projectId, Long guestUserId, String key, String model) {
+        taskGuard.lockOwner(guestUserId);
+        projects.getOwnedProject(projectId, guestUserId);
         var version = versions.getLatestCriteriaVersionByProjectId(projectId);
         if (key != null) {
             var previous = runs.findByCriteriaVersionIdAndIdempotencyKey(version.getId(), key);
@@ -47,7 +47,7 @@ public class ExtractionPersistenceService {
                 || latest.filter(run -> run.getStatus() == AiRunStatus.COMPLETED).isPresent()) {
             throw new GeneralException(ErrorStatus.OPERATION_NOT_ALLOWED);
         }
-        taskGuard.requireIdle(ownerId);
+        taskGuard.requireIdle(guestUserId);
         var since = LocalDateTime.now().minusHours(24);
         int attempt = 1;
         if (latest.isPresent()) {
@@ -60,7 +60,7 @@ public class ExtractionPersistenceService {
                 attempt = previousAttempt + 1;
             }
         }
-        if (runs.countByCriteriaVersionProjectOwnerIdAndLlmCalledAtAfter(ownerId, since) >= 5) {
+        if (runs.countByCriteriaVersionProjectGuestOwnerIdAndLlmCalledAtAfter(guestUserId, since) >= 5) {
             throw new GeneralException(ErrorStatus.RATE_LIMIT_EXCEEDED);
         }
         var input = inputs.collect(version);

@@ -41,16 +41,17 @@ public class ProjectService {
                 .orElseThrow(() -> new GeneralException(ErrorStatus.PROJECT_NOT_FOUND));
     }
 
-    public Project getOwnedProject(Long projectId, Long userId) {
+    public Project getOwnedProject(Long projectId, Long guestUserId) {
         Project project = getProjectById(projectId);
-        if (!project.getOwner().getId().equals(userId)) {
+        GuestUser guestOwner = project.getGuestOwner();
+        if (guestOwner == null || !guestOwner.getId().equals(guestUserId)) {
             throw new GeneralException(ErrorStatus.FORBIDDEN);
         }
         return project;
     }
 
-    public ProjectDetailResponse getProjectDetail(Long projectId, Long userId) {
-        Project project = getOwnedProject(projectId, userId);
+    public ProjectDetailResponse getProjectDetail(Long projectId, Long guestUserId) {
+        Project project = getOwnedProject(projectId, guestUserId);
         CriteriaVersion version = criteriaVersionService.getLatestCriteriaVersionByProjectId(projectId);
         if (version.getStatus() != CriteriaVersionStatus.CONFIRMED) {
             throw new GeneralException(ErrorStatus.CRITERIA_VERSION_NOT_CONFIRMED);

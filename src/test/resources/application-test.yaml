@@ -18,3 +18,8 @@ spring:
   session:
     jdbc:
       initialize-schema: always
+
+app:
+  guest:
+    allowed-origins: http://localhost:3000
+    cookie-secure: false

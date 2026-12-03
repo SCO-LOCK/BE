@@ -29,8 +29,8 @@ public class CriteriaItemService {
     private final CriteriaVersionService criteriaVersionService;
     private final CriteriaItemRepository criteriaItemRepository;
 
-    public CriteriaListResponse getLatestCriteriaItems(Long projectId, Long userId) {
-        projectService.getOwnedProject(projectId, userId);
+    public CriteriaListResponse getLatestCriteriaItems(Long projectId, Long guestUserId) {
+        projectService.getOwnedProject(projectId, guestUserId);
         CriteriaVersion criteria = criteriaVersionService.getLatestCriteriaVersionByProjectId(projectId);
         List<ItemResponse> items = criteriaItemRepository.findAllByCriteriaVersionIdOrderByItemOrderAsc(
                         criteria.getId())
@@ -41,8 +41,8 @@ public class CriteriaItemService {
     }
 
     @Transactional
-    public void updateAndConfirmCriteriaItems(Long projectId, Long userId, UpdateCriteriaItemRequest request) {
-        projectService.getOwnedProject(projectId, userId);
+    public void updateAndConfirmCriteriaItems(Long projectId, Long guestUserId, UpdateCriteriaItemRequest request) {
+        projectService.getOwnedProject(projectId, guestUserId);
         CriteriaVersion version = criteriaVersionService.getDraftCriteriaVersionForUpdate(projectId);
 
         Map<Long, CriteriaItem> itemsById = criteriaItemRepository
