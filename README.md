@@ -83,7 +83,7 @@ ALTER TABLE criteria_files MODIFY text_extraction_status
 
 작업은 원문, TXT·MD·PDF의 전체 추출 텍스트, JPG·PNG 이미지 콘텐츠를 사용합니다. 처리 예산의 기본값은 원문과 문서 합계 UTF-8 48,000바이트 및 이미지 4장입니다. 배포 환경에서 `app.criteria.max-text-bytes`, `app.criteria.max-images`, `app.criteria.timeout`으로 조정할 수 있습니다.
 
-후보를 모두 저장하면 제작 기준은 검토 가능한 초안 상태가 됩니다. 추출 성공·실패와 관계없이 최초 입력 텍스트, 첨부파일, 문서에서 추출한 텍스트를 보존합니다. 사용자당 동시 AI 작업은 한 건이며, 로그인 연동 전에는 기존 API와 동일하게 사용자 ID 1을 사용합니다.
+후보를 모두 저장하면 제작 기준은 검토 가능한 초안 상태가 됩니다. 추출 성공·실패와 관계없이 최초 입력 텍스트, 첨부파일, 문서에서 추출한 텍스트를 보존합니다. 사용자당 동시 AI 작업은 한 건이며, 베타 기간에는 게스트 세션으로 사용자를 구분합니다.
 
 ## Swagger API 문서
 
@@ -141,7 +141,7 @@ ALTER TABLE criteria_files MODIFY text_extraction_status
   `title`, `request_excerpt`, `reason`, `suggested_question`은 그대로 저장하고, `type`은 `classification`,
   `existing_baseline`은 `criteria_evidence`에 저장합니다. 빈 `findings`는 항목을 생성하지 않고 분석을 완료합니다.
 - UI의 Loading/CTA 비활성화, 질문 복사, 화면 이동은 프런트엔드에서 처리합니다. 파일 첨부는 하프톤 제외 조건에 따라 포함하지 않습니다.
-- 현재 기존 API와 동일하게 사용자 ID 1을 사용합니다.
+- 분석 요청에는 유효한 게스트 세션이 필요합니다.
 
 실행 환경 변수:
 
@@ -166,24 +166,14 @@ ALTER TABLE criteria_files MODIFY text_extraction_status
 
 | 데이터    | ID  | 내용                                             |
 |-----------|-----|--------------------------------------------------|
-| 사용자    | 1   | 현재 API의 임시 사용자 (이미 있으면 그대로 사용) |
+| 게스트 사용자 | 1 | 하프톤 샘플 프로젝트 소유자 |
 | 프로젝트  | 1   | LUMEN 남성 향수 SNS 광고                         |
 | 제작 기준 | 1   | 버전 1, 8개 항목의 전체 기준 텍스트              |
 | 요청      | 1~8 | 제공된 Case 1~8 순서                             |
 
 초기 데이터용 ID가 비어 있는 개발 DB에서 사용하세요. 재시작 시 이미 있는 ID는 건너뛰며 기존 데이터와 분석 이력은 변경하지 않습니다.
 Case 2와 3은 기획에 적힌 동일한 문구를 각각 별도 요청으로 저장했습니다. 기대 결과와 질문은 SQL 주석에만 기록합니다.
-분석 기록은 미리 만들지 않으므로 실제 AI 분석 API를 바로 호출할 수 있습니다.
-
-```bash
-# Case 1 분석 (본문 없음). Case 2~8은 requestId를 2~8로 변경합니다.
-curl -X POST http://localhost:8081/projects/1/requests/1/analyses
-
-# 요청 등록 API를 직접 테스트할 때
-curl -X POST http://localhost:8081/projects/1/requests \
-  -H 'Content-Type: application/json' \
-  -d '{"requestText":"모델한테 목걸이 하나만 추가해주세요."}'
-```
+샘플 프로젝트는 초기 데이터의 게스트에 속합니다. 브라우저에서 분석 API를 테스트할 때는 `POST /guest`로 세션을 발급받고, 같은 세션에서 프로젝트와 요청을 생성한 뒤 반환된 ID로 분석을 호출합니다.
 
 분석 호출에는 `OPENAI_API_KEY`가 필요합니다. 당일 검증 기준의 30초 제한은 `AI_ANALYSIS_TIMEOUT=30s`로 설정할 수 있습니다.
 Case 8은 접수 후 DB 상태 `COMPLETED`와 빈 `findings`를 기대하며, 안내 문구는 FE에서 표시합니다.
