@@ -10,7 +10,11 @@ spring:
       ddl-auto: update
     open-in-view: false
     show-sql: true
-    
+  session:
+    timeout: 7d
+    jdbc:
+      initialize-schema: never
+
 app:
   guest:
     cookie-secure: false
