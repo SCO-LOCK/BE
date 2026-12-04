@@ -6,10 +6,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import static com.scolock.BE_SCOLOCK.domain.GuestApiRequests.asGuest;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -21,6 +23,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CriteriaListApiTests {
 
     @Autowired
+    private JdbcIndexedSessionRepository sessions;
+
+    @Autowired
     private MockMvc mockMvc;
 
     @Autowired
@@ -29,12 +34,12 @@ class CriteriaListApiTests {
     @BeforeEach
     void createProjectWithTwoCriteriaVersions() {
         jdbc.update("""
-                insert into users (id, kakao_id, created_at, updated_at)
-                values (1, 1001, current_timestamp, current_timestamp),
-                       (2, 1002, current_timestamp, current_timestamp)
+                insert into guest_users (id, created_at, updated_at)
+                values (1, current_timestamp, current_timestamp),
+                       (2, current_timestamp, current_timestamp)
                 """);
         jdbc.update("""
-                insert into projects (id, owner_id, name, created_at, updated_at)
+                insert into projects (id, guest_owner_id, name, created_at, updated_at)
                 values (1, 1, '프로젝트', current_timestamp, current_timestamp)
                 """);
         jdbc.update("""
@@ -50,7 +55,7 @@ class CriteriaListApiTests {
         addItem(10, 2, "화면 비율", "16:9로 제작");
         addItem(10, 1, "영상 길이", "15초로 제작");
 
-        mockMvc.perform(get("/projects/1/criteria"))
+        mockMvc.perform(get("/projects/1/criteria").with(asGuest(sessions, 1L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.projectId").value(1))
                 .andExpect(jsonPath("$.data.versionNo").value(2))
@@ -64,16 +69,16 @@ class CriteriaListApiTests {
 
     @Test
     void returnsEmptyListWhenLatestVersionHasNoItems() throws Exception {
-        mockMvc.perform(get("/projects/1/criteria"))
+        mockMvc.perform(get("/projects/1/criteria").with(asGuest(sessions, 1L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items").isEmpty());
     }
 
     @Test
     void rejectsAnotherUsersProject() throws Exception {
-        jdbc.update("update projects set owner_id = 2 where id = 1");
+        jdbc.update("update projects set guest_owner_id = 2 where id = 1");
 
-        mockMvc.perform(get("/projects/1/criteria"))
+        mockMvc.perform(get("/projects/1/criteria").with(asGuest(sessions, 1L)))
                 .andExpect(status().isForbidden());
     }
 

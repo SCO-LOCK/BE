@@ -27,8 +27,8 @@ public class AnalysisService {
     private final AnalysisItemRepository analysisItemRepository;
     private final ProjectService projectService;
 
-    public CreateAnalysisResponse create(Long projectId, Long requestId, Long userId) {
-        AnalysisInput analysisInput = analysisPersistenceService.start(projectId, requestId, userId);
+    public CreateAnalysisResponse create(Long projectId, Long requestId, Long guestUserId) {
+        AnalysisInput analysisInput = analysisPersistenceService.start(projectId, requestId, guestUserId);
         try {
             analysisWorker.analyze(analysisInput);
         } catch (TaskRejectedException e) {
@@ -39,13 +39,13 @@ public class AnalysisService {
     }
 
     @Transactional(readOnly = true)
-    public AnalysisResponse getAnalysis(Long analysisId, Long userId) {
+    public AnalysisResponse getAnalysis(Long analysisId, Long guestUserId) {
         // 분석 존재 확인(분석 실행 조회)
         RequestAnalysisRun run = analysisRunRepository.findById(analysisId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.ANALYSIS_NOT_FOUND));
 
         // 분석에 연결된 프로젝트의 소유권 확인
-        projectService.getOwnedProject(run.getClientRequest().getProject().getId(), userId);
+        projectService.getOwnedProject(run.getClientRequest().getProject().getId(), guestUserId);
 
         // 분석이 완료된 경우에만 분석 결과를 조회
         List<RequestAnalysisItem> items = run.getStatus() == AiRunStatus.COMPLETED

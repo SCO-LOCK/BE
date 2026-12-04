@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface AnalysisRunRepository extends JpaRepository<RequestAnalysisRun, Long> {
     boolean existsByClientRequestIdAndStatusIn(Long requestId, Collection<AiRunStatus> statuses);
 
+    boolean existsByClientRequestProjectGuestOwnerIdAndStatusIn(Long guestUserId, Collection<AiRunStatus> statuses);
+
     List<RunStatus> findByClientRequestProjectIdOrderByCreatedAtDescIdDesc(Long projectId);
 
     record RunStatus(
@@ -17,6 +19,4 @@ public interface AnalysisRunRepository extends JpaRepository<RequestAnalysisRun,
             AiRunStatus status
     ) {
     }
-
-    boolean existsByClientRequestProjectOwnerIdAndStatusIn(Long ownerId, Collection<AiRunStatus> statuses);
 }

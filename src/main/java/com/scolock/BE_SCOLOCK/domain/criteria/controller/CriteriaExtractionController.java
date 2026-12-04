@@ -3,9 +3,11 @@ package com.scolock.BE_SCOLOCK.domain.criteria.controller;
 import com.scolock.BE_SCOLOCK.domain.criteria.dto.CreateExtractionResponse;
 import com.scolock.BE_SCOLOCK.domain.criteria.dto.ExtractionResponse;
 import com.scolock.BE_SCOLOCK.domain.criteria.service.CriteriaExtractionService;
+import com.scolock.BE_SCOLOCK.domain.guest.service.GuestSessionService;
 import com.scolock.BE_SCOLOCK.global.apiPayload.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
@@ -21,8 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class CriteriaExtractionController {
-    // TODO: 로그인 구현 후 인증된 사용자의 ID로 교체
-    private static final Long TEMPORARY_USER_ID = 1L;
+    private final GuestSessionService guestSessionService;
     private final CriteriaExtractionService criteriaExtractionService;
 
     @Operation(summary = "프로젝트 AI 제작 기준 추출 실행",
@@ -31,9 +32,11 @@ public class CriteriaExtractionController {
     @PostMapping("/projects/{projectId}/criteria/extractions")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public ApiResponse<CreateExtractionResponse> create(
+            HttpServletRequest servletRequest,
             @PathVariable @Positive(message = "프로젝트 ID는 양수여야 합니다.") Long projectId,
             @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key) {
-        Long id = criteriaExtractionService.create(projectId, TEMPORARY_USER_ID, key);
+        Long guestUserId = guestSessionService.requireGuestId(servletRequest);
+        Long id = criteriaExtractionService.create(projectId, guestUserId, key);
         return ApiResponse.onAccepted(new CreateExtractionResponse(id));
     }
 
@@ -41,8 +44,10 @@ public class CriteriaExtractionController {
             description = "추출 실행 ID로 상태를 조회합니다. COMPLETED이면 검토·수정할 후보 목록을 반환하고, FAILED이면 실패 사유를 반환합니다.")
     @GetMapping("/projects/{projectId}/criteria/extractions/{extractionRunId}")
     public ApiResponse<ExtractionResponse> getExtraction(
+            HttpServletRequest servletRequest,
             @PathVariable @Positive(message = "프로젝트 ID는 양수여야 합니다.") Long projectId,
             @PathVariable @Positive(message = "추출 실행 ID는 양수여야 합니다.") Long extractionRunId) {
-        return ApiResponse.onSuccess(criteriaExtractionService.getExtraction(projectId, extractionRunId, TEMPORARY_USER_ID));
+        Long guestUserId = guestSessionService.requireGuestId(servletRequest);
+        return ApiResponse.onSuccess(criteriaExtractionService.getExtraction(projectId, extractionRunId, guestUserId));
     }
 }

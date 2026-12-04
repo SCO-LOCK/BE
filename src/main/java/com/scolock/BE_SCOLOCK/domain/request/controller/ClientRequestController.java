@@ -1,5 +1,6 @@
 package com.scolock.BE_SCOLOCK.domain.request.controller;
 
+import com.scolock.BE_SCOLOCK.domain.guest.service.GuestSessionService;
 import com.scolock.BE_SCOLOCK.domain.request.dto.ClientRequestListResponse;
 import com.scolock.BE_SCOLOCK.domain.request.dto.ClientRequestResponse;
 import com.scolock.BE_SCOLOCK.domain.request.dto.CreateClientRequestRequest;
@@ -12,6 +13,7 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
@@ -30,14 +32,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class ClientRequestController {
 
-    // TODO: 로그인 구현 후 인증된 사용자의 ID로 교체
-    private static final Long TEMPORARY_USER_ID = 1L;
-
+    private final GuestSessionService guestSessionService;
     private final ClientRequestService clientRequestService;
 
     @Operation(summary = "클라이언트 요청 사항 등록",
-            description = "로그인 구현 전까지 사용자 ID를 1로 고정합니다. "
-                    + "ID 1 사용자가 소유한 기존 프로젝트에 요청 사항을 등록합니다.")
+            description = "유효한 게스트 세션이 필요합니다. "
+                    + "게스트 사용자가 소유한 기존 프로젝트에 요청 사항을 등록합니다.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201",
                     description = "요청 사항 등록 성공", useReturnTypeSchema = true,
@@ -78,17 +78,21 @@ public class ClientRequestController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<ClientRequestResponse> create(
+            HttpServletRequest servletRequest,
             @Parameter(description = "요청 사항을 등록할 프로젝트 ID (양의 정수)", example = "1", required = true)
             @PathVariable @Positive(message = "프로젝트 ID는 양수여야 합니다.") Long projectId,
             @Valid @RequestBody CreateClientRequestRequest input) {
-        return ApiResponse.onCreated(clientRequestService.create(projectId, TEMPORARY_USER_ID, input));
+        Long guestUserId = guestSessionService.requireGuestId(servletRequest);
+        return ApiResponse.onCreated(clientRequestService.create(projectId, guestUserId, input));
     }
 
     @Operation(summary = "클라이언트 요청 목록 조회",
             description = "프로젝트의 요청 사항을 최신 등록순으로 조회합니다. 분석 이력이 없으면 분석 ID와 상태는 null입니다.")
     @GetMapping
     public ApiResponse<ClientRequestListResponse> list(
+            HttpServletRequest servletRequest,
             @PathVariable @Positive(message = "프로젝트 ID는 양수여야 합니다.") Long projectId) {
-        return ApiResponse.onSuccess(clientRequestService.list(projectId, TEMPORARY_USER_ID));
+        Long guestUserId = guestSessionService.requireGuestId(servletRequest);
+        return ApiResponse.onSuccess(clientRequestService.list(projectId, guestUserId));
     }
 }

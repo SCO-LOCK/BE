@@ -45,9 +45,9 @@ public class AnalysisPersistenceService {
     }
 
     @Transactional
-    public AnalysisInput start(Long projectId, Long requestId, Long userId) {
-        taskGuard.lockOwner(userId);
-        projectService.getOwnedProject(projectId, userId);
+    public AnalysisInput start(Long projectId, Long requestId, Long guestUserId) {
+        taskGuard.lockOwner(guestUserId);
+        projectService.getOwnedProject(projectId, guestUserId);
 
         ClientRequest request = clientRequestService.getClientRequestByIdAndProjectId(requestId, projectId);
         if (request.getRequestText() == null || request.getRequestText().isBlank()) {
@@ -61,7 +61,7 @@ public class AnalysisPersistenceService {
                 List.of(AiRunStatus.PENDING, AiRunStatus.PROCESSING))) {
             throw new GeneralException(ErrorStatus.ANALYSIS_IN_PROGRESS);
         }
-        taskGuard.requireIdle(userId);
+        taskGuard.requireIdle(guestUserId);
         CriteriaVersion criteriaVersion = criteriaVersionService.getLatestCriteriaVersionByProjectId(projectId);
 
         String baseline = criteriaVersion.getSourceText();

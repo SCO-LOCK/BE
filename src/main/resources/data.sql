@@ -1,14 +1,14 @@
 -- 하프톤 API 수동 테스트용 초기 데이터 (local / halfthon 프로필).
--- 예약 ID: 사용자 1, 프로젝트/제작 기준 1, 요청 1~8.
+-- 예약 ID: 게스트 사용자 1, 프로젝트/제작 기준 1, 요청 1~8.
 -- 해당 ID가 비어 있는 개발 DB에서 사용한다. 이미 존재하는 ID의 데이터는 변경하지 않는다.
 -- 재실행 시 같은 ID를 추가하지 않으며, 기존 요청/분석 이력을 삭제하지 않는다.
 -- 기대 결과와 질문은 검증용 주석이며 AI 입력이나 분석 결과로 저장하지 않는다.
 
-INSERT INTO users (id, kakao_id, email, display_name, created_at, updated_at)
-SELECT 1, 900000000001, 'halfthon@example.com', '하프톤 테스트 사용자', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-WHERE NOT EXISTS (SELECT 1 FROM users WHERE id = 1);
+INSERT INTO guest_users (id, created_at, updated_at)
+SELECT 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+WHERE NOT EXISTS (SELECT 1 FROM guest_users WHERE id = 1);
 
-INSERT INTO projects (id, owner_id, name, client_name, created_at, updated_at)
+INSERT INTO projects (id, guest_owner_id, name, client_name, created_at, updated_at)
 SELECT 1, 1, 'LUMEN 남성 향수 SNS 광고', 'LUMEN',
        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 WHERE NOT EXISTS (SELECT 1 FROM projects WHERE id = 1);

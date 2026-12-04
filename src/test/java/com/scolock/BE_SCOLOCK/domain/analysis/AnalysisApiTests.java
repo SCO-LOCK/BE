@@ -7,6 +7,7 @@ import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
 import org.springframework.core.task.TaskRejectedException;
 import com.scolock.BE_SCOLOCK.domain.analysis.dto.AnalysisResult;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import static com.scolock.BE_SCOLOCK.domain.GuestApiRequests.asGuest;
 import static org.mockito.Mockito.*;
 import com.jayway.jsonpath.JsonPath;
 import com.scolock.BE_SCOLOCK.domain.analysis.entity.RequestAnalysisRun;
@@ -16,7 +17,7 @@ import com.scolock.BE_SCOLOCK.domain.analysis.repository.AnalysisRunRepository;
 import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaVersion;
 import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
 import com.scolock.BE_SCOLOCK.domain.request.entity.ClientRequest;
-import com.scolock.BE_SCOLOCK.domain.user.entity.User;
+import com.scolock.BE_SCOLOCK.domain.guest.entity.GuestUser;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -43,6 +45,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @Transactional
 class AnalysisApiTests {
+
+    @Autowired
+    private JdbcIndexedSessionRepository sessions;
 
     @Autowired private MockMvc mockMvc;
     @Autowired private EntityManager entityManager;
@@ -61,9 +66,9 @@ class AnalysisApiTests {
     @BeforeEach
     void setUp() {
         jdbcTemplate.update("""
-                insert into users (id, kakao_id, created_at, updated_at)
-                values (1, 1001, current_timestamp, current_timestamp),
-                       (2, 1002, current_timestamp, current_timestamp)
+                insert into guest_users (id, created_at, updated_at)
+                values (1, current_timestamp, current_timestamp),
+                       (2, current_timestamp, current_timestamp)
                 """);
         when(aiClient.analyze(any(), anyString())).thenReturn(new AnalysisResult(java.util.List.of()));
         when(aiClient.modelName()).thenReturn("test-model");
@@ -235,7 +240,7 @@ class AnalysisApiTests {
         assertThat(result.<java.util.List<?>>read("$.findings")).hasSize(2);
         var items = analysisItemRepository.findAllByAnalysisRunIdOrderByItemOrderAsc(id.longValue());
         assertThat(items).hasSize(2);
-        mockMvc.perform(get("/analyses/{analysisId}", id))
+        mockMvc.perform(get("/analyses/{analysisId}", id).with(asGuest(sessions, 1L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[0].requestExcerpt").value(finding.requestExcerpt()))
                 .andExpect(jsonPath("$.data.items[1].requestExcerpt").value(""))
@@ -323,11 +328,11 @@ class AnalysisApiTests {
     }
 
     private ResultActions submit(Object projectId, Object requestId) throws Exception {
-        return mockMvc.perform(post("/projects/{projectId}/requests/{requestId}/analyses", projectId, requestId));
+        return mockMvc.perform(post("/projects/{projectId}/requests/{requestId}/analyses", projectId, requestId).with(asGuest(sessions, 1L)));
     }
 
     private Project createProject(Long ownerId) {
-        Project result = Project.builder().owner(entityManager.getReference(User.class, ownerId))
+        Project result = Project.builder().guestOwner(entityManager.getReference(GuestUser.class, ownerId))
                 .name("테스트 프로젝트").build();
         entityManager.persist(result);
         entityManager.flush();

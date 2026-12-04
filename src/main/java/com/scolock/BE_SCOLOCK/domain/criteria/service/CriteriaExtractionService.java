@@ -25,10 +25,10 @@ public class CriteriaExtractionService {
     private final CriteriaItemRepository criteriaItemRepository;
 
     @Transactional(readOnly = true)
-    public ExtractionResponse getExtraction(Long projectId, Long extractionRunId, Long userId) {
-        var run = criteriaExtractionRunRepository.findOwnedRunStatus(extractionRunId, projectId, userId)
+    public ExtractionResponse getExtraction(Long projectId, Long extractionRunId, Long guestUserId) {
+        var run = criteriaExtractionRunRepository.findOwnedRunStatus(extractionRunId, projectId, guestUserId)
                 .orElseThrow(() -> {
-                    projectService.getOwnedProject(projectId, userId);
+                    projectService.getOwnedProject(projectId, guestUserId);
                     return new GeneralException(ErrorStatus.EXTRACTION_NOT_FOUND);
                 });
         List<ExtractionResponse.Item> candidates = run.getStatus() == AiRunStatus.COMPLETED
@@ -41,8 +41,8 @@ public class CriteriaExtractionService {
                 run.getErrorMessage());
     }
 
-    public Long create(Long projectId, Long userId, String key) {
-        var submission = extractionPersistenceService.submit(projectId, userId, key, client.getModel());
+    public Long create(Long projectId, Long guestUserId, String key) {
+        var submission = extractionPersistenceService.submit(projectId, guestUserId, key, client.getModel());
         if (submission.input() != null) {
             try {
                 worker.extract(submission.id(), submission.input());

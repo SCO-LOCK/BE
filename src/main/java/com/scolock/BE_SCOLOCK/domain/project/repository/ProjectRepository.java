@@ -13,7 +13,7 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
             select v
             from CriteriaVersion v
             join fetch v.project p
-            where p.owner.id = :userId
+            where p.guestOwner.id = :guestUserId
               and v.versionNo = (
                   select max(completed.versionNo)
                   from CriteriaExtractionRun r
@@ -23,6 +23,6 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
             order by p.createdAt desc, p.id desc
             """)
     List<CriteriaVersion> findLatestCriteriaVersionsByOwnerAndExtractionStatus(
-            @Param("userId") Long userId,
+            @Param("guestUserId") Long guestUserId,
             @Param("status") AiRunStatus status);
 }
