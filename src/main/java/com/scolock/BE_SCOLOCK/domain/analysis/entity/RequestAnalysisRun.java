@@ -16,7 +16,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -69,31 +69,31 @@ public class RequestAnalysisRun extends BaseEntity {
     private String errorMessage;
 
     @Column(name = "started_at")
-    private LocalDateTime startedAt;
+    private Instant startedAt;
 
     @Column(name = "llm_called_at")
-    private LocalDateTime llmCalledAt;
+    private Instant llmCalledAt;
 
     @Column(name = "finished_at")
-    private LocalDateTime finishedAt;
+    private Instant finishedAt;
 
     public void startProcessing() {
         this.status = AiRunStatus.PROCESSING;
-        this.startedAt = LocalDateTime.now();
+        this.startedAt = Instant.now();
     }
 
     public void complete(String resultJson, String modelName) {
         this.resultJson = resultJson;
         this.modelName = modelName;
         this.status = AiRunStatus.COMPLETED;
-        this.finishedAt = LocalDateTime.now();
+        this.finishedAt = Instant.now();
     }
 
     public void fail(String code, String message) {
         this.status = AiRunStatus.FAILED;
         this.errorCode = code;
         this.errorMessage = message;
-        this.finishedAt = LocalDateTime.now();
+        this.finishedAt = Instant.now();
     }
 
     @Builder
@@ -106,8 +106,8 @@ public class RequestAnalysisRun extends BaseEntity {
             String promptVersion,
             String errorCode,
             String errorMessage,
-            LocalDateTime startedAt,
-            LocalDateTime finishedAt
+            Instant startedAt,
+            Instant finishedAt
     ) {
         this.clientRequest = clientRequest;
         this.criteriaVersion = criteriaVersion;
