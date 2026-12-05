@@ -14,7 +14,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -58,7 +58,7 @@ public class CriteriaFile extends BaseEntity {
     private String extractedText;
 
     @Column(name = "delete_requested_at")
-    private LocalDateTime deleteRequestedAt;
+    private Instant deleteRequestedAt;
 
     @Builder
     public CriteriaFile(

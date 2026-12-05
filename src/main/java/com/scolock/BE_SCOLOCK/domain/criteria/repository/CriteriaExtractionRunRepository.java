@@ -2,7 +2,7 @@ package com.scolock.BE_SCOLOCK.domain.criteria.repository;
 
 import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaExtractionRun;
 import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -31,5 +31,5 @@ public interface CriteriaExtractionRunRepository extends JpaRepository<CriteriaE
     Optional<CriteriaExtractionRun> findByCriteriaVersionIdAndIdempotencyKey(Long versionId, String key);
     Optional<CriteriaExtractionRun> findFirstByCriteriaVersionIdOrderByIdDesc(Long versionId);
     boolean existsByCriteriaVersionProjectGuestOwnerIdAndStatusIn(Long guestUserId, Collection<AiRunStatus> statuses);
-    long countByCriteriaVersionProjectGuestOwnerIdAndLlmCalledAtAfter(Long guestUserId, LocalDateTime since);
+    long countByCriteriaVersionProjectGuestOwnerIdAndLlmCalledAtAfter(Long guestUserId, Instant since);
 }

@@ -1,5 +1,9 @@
 spring:
   datasource:
+    hikari:
+      data-source-properties:
+        connectionTimeZone: "+00:00"
+        forceConnectionTimeZoneToSession: true
     url: ${DB_URL}
 
   sql:

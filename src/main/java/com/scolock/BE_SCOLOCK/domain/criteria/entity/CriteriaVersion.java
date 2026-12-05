@@ -15,7 +15,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -50,7 +50,7 @@ public class CriteriaVersion extends BaseEntity {
     private CriteriaVersionStatus status = CriteriaVersionStatus.DRAFT;
 
     @Column(name = "confirmed_at")
-    private LocalDateTime confirmedAt;
+    private Instant confirmedAt;
 
     @Builder
     public CriteriaVersion(
@@ -63,7 +63,7 @@ public class CriteriaVersion extends BaseEntity {
         this.sourceText = sourceText;
     }
 
-    public void confirm(LocalDateTime confirmedAt) {
+    public void confirm(Instant confirmedAt) {
         this.status = CriteriaVersionStatus.CONFIRMED;
         this.confirmedAt = confirmedAt;
     }

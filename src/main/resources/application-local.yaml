@@ -1,5 +1,9 @@
 spring:
   datasource:
+    hikari:
+      data-source-properties:
+        connectionTimeZone: "+00:00"
+        forceConnectionTimeZoneToSession: true
     url: "jdbc:mysql://localhost:3306/scolock_db?allowPublicKeyRetrieval=true&useSSL=false&characterEncoding=UTF-8"
   sql:
     init:

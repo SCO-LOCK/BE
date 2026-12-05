@@ -20,10 +20,12 @@ RUN JAR_FILE=$(find build/libs -name "*.jar" ! -name "*-plain.jar" | head -n 1) 
 # ---------- run ----------
 FROM eclipse-temurin:21-jre
 
+ENV TZ=UTC
+
 WORKDIR /app
 
 COPY --from=builder /app/app.jar app.jar
 
 EXPOSE 10000
 
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-Duser.timezone=UTC", "-jar", "app.jar"]

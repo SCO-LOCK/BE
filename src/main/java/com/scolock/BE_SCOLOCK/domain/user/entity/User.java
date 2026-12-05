@@ -7,7 +7,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -36,7 +36,7 @@ public class User extends BaseEntity {
     private String profileImageUrl;
 
     @Column(name = "last_login_at")
-    private LocalDateTime lastLoginAt;
+    private Instant lastLoginAt;
 
     @Builder
     public User(
@@ -44,7 +44,7 @@ public class User extends BaseEntity {
             String email,
             String displayName,
             String profileImageUrl,
-            LocalDateTime lastLoginAt
+            Instant lastLoginAt
     ) {
         this.kakaoId = kakaoId;
         this.email = email;
