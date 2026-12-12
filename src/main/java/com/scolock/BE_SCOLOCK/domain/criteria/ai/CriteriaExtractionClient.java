@@ -172,10 +172,19 @@ public class CriteriaExtractionClient {
             if (candidate.has("source_ids")) {
                 var ids = candidate.get("source_ids");
                 if (!ids.isArray()) {
+                    log.warn("제작 기준 추출 응답 실패 stage=SOURCE_VALIDATION reason=NOT_ARRAY");
                     throw new IllegalArgumentException("Invalid sources");
                 }
-                for (var id : ids) {
-                    if (!id.isString() || !sourceIds.contains(id.asString())) {
+                for (int sourceIndex = 0; sourceIndex < ids.size(); sourceIndex++) {
+                    var id = ids.get(sourceIndex);
+                    if (!id.isString()) {
+                        log.warn("제작 기준 추출 응답 실패 stage=SOURCE_VALIDATION " + "reason=NOT_STRING sourceIndex={}",
+                                sourceIndex);
+                        throw new IllegalArgumentException("Source ID must be a string");
+                    }
+                    if (!sourceIds.contains(id.asString())) {
+                        log.warn("제작 기준 추출 응답 실패 stage=SOURCE_VALIDATION " + "reason=UNKNOWN_SOURCE_ID sourceIndex={}",
+                                sourceIndex);
                         throw new IllegalArgumentException("Unknown source");
                     }
                 }
