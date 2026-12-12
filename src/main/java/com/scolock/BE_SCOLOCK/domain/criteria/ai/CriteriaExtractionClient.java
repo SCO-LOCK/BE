@@ -31,7 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 @RequiredArgsConstructor
 public class CriteriaExtractionClient {
-    public static final String PROMPT_VERSION = "baseline-extract-v2";
+    public static final String PROMPT_VERSION = "baseline-extract-v3";
     private static final String INSTRUCTIONS = """
             당신은 영상 콘텐츠 제작 자료를 분석하고 제작 기준을 구조화하는 전문가이다.
             사용자에게 제공받은 최초 제작 자료에서 제작 과정에 적용되는 요구사항, 조건, 제한 사항, 선호 사항을 추출한다.
@@ -148,7 +148,15 @@ public class CriteriaExtractionClient {
     }
 
     private ExtractionResult validate(String json, Set<String> sourceIds) {
-        JsonNode root = mapper.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(json);
+        JsonNode root;
+        try {
+            root = mapper.reader()
+                    .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .readTree(json);
+        } catch (RuntimeException e) {
+            log.warn("제작 기준 추출 응답 실패 stage=JSON_PARSE exception={}", e.getClass().getSimpleName());
+            throw e;
+        }
         JsonNode candidates = root.path("baseline_candidates");
         if (root.size() != 1 || !candidates.isArray() || candidates.isEmpty()) {
             throw new IllegalArgumentException("Invalid candidate list");
