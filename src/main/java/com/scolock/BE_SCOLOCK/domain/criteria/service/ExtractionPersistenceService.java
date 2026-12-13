@@ -31,7 +31,8 @@ public class ExtractionPersistenceService {
     private final ExtractionInputCollector inputs;
     private final JsonMapper mapper;
 
-    record Submission(Long id, ExtractionInput input) {}
+    record Submission(Long id, ExtractionInput input) {
+    }
 
     public Submission submit(Long projectId, Long guestUserId, String key, String model) {
         taskGuard.lockOwner(guestUserId);
@@ -61,7 +62,7 @@ public class ExtractionPersistenceService {
                 attempt = previousAttempt + 1;
             }
         }
-        if (runs.countByCriteriaVersionProjectGuestOwnerIdAndLlmCalledAtAfter(guestUserId, since) >= 5) {
+        if (runs.countByCriteriaVersionProjectGuestOwnerIdAndLlmCalledAtAfter(guestUserId, since) >= 10) {
             throw new GeneralException(ErrorStatus.RATE_LIMIT_EXCEEDED);
         }
         var input = inputs.collect(version);

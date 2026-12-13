@@ -25,11 +25,11 @@ public interface CriteriaExtractionRunRepository extends JpaRepository<CriteriaE
             join v.project p
             where r.id = :runId and p.id = :projectId and p.guestOwner.id = :guestUserId
             """)
-    Optional<RunStatusView> findOwnedRunStatus(@Param("runId") Long runId, @Param("projectId") Long projectId,
-                                               @Param("guestUserId") Long guestUserId);
+    Optional<RunStatusView> findOwnedRunStatus(@Param("runId") Long runId, @Param("projectId") Long projectId, @Param("guestUserId") Long guestUserId);
 
     Optional<CriteriaExtractionRun> findByCriteriaVersionIdAndIdempotencyKey(Long versionId, String key);
     Optional<CriteriaExtractionRun> findFirstByCriteriaVersionIdOrderByIdDesc(Long versionId);
+
     boolean existsByCriteriaVersionProjectGuestOwnerIdAndStatusIn(Long guestUserId, Collection<AiRunStatus> statuses);
     long countByCriteriaVersionProjectGuestOwnerIdAndLlmCalledAtAfter(Long guestUserId, Instant since);
 }
