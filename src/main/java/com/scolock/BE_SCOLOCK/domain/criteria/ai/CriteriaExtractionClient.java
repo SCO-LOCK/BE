@@ -120,7 +120,6 @@ public class CriteriaExtractionClient {
         messages.add(new SystemMessage(INSTRUCTIONS + "\n[이번 요청의 허용 출처 ID]\n" + allowedSourceIds));
         if (!input.texts().isEmpty()) {
             String inputJson = mapper.writeValueAsString(input.texts());
-            log.info("[AI INPUT JSON] {}", inputJson);
             messages.add(new UserMessage(inputJson));
         }
         for (var image : input.images()) {
@@ -153,10 +152,6 @@ public class CriteriaExtractionClient {
             if (!"stop".equalsIgnoreCase(result.getMetadata().getFinishReason())) {
                 throw new IllegalArgumentException("Incomplete generation");
             }
-
-            log.info("[AI RAW OUTPUT] {}", result.getOutput().getText());
-            log.info("[AI EXPECTED SOURCE IDS] {}", sourceIds);
-
             return validate(result.getOutput().getText(), sourceIds);
         } catch (RuntimeException e) {
             throw new AnalysisAiException("AI_OUTPUT_INVALID", "유효한 제작 기준 후보를 얻지 못했습니다.", e);
