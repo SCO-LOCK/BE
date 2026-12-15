@@ -4,12 +4,12 @@ import com.scolock.BE_SCOLOCK.domain.analysis.repository.AnalysisRunRepository.R
 import com.scolock.BE_SCOLOCK.domain.request.entity.ClientRequest;
 import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 public record ClientRequestSummary(
         Long requestId,
         String requestText,
-        LocalDateTime createdAt,
+        Instant createdAt,
         @Schema(description = "가장 최근 AI 분석 ID", nullable = true) Long latestAnalysisId,
         @Schema(description = "가장 최근 AI 분석의 실행 상태", nullable = true) AiRunStatus analysisStatus
 ) {

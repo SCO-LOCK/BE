@@ -43,6 +43,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.times;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -87,6 +88,27 @@ class ProjectCreationApiTests {
                 select v.source_text from criteria_versions v join projects p on p.id = v.project_id
                 where p.guest_owner_id = 1 and p.name = '프로젝트' and p.client_name = '고객' and v.version_no = 1
                 """, String.class)).isEqualTo("제작 원문");
+    }
+
+    @Test
+    void listsExistingUtcTimestampWithoutShiftingIt() throws Exception {
+        jdbc.update("insert into guest_users (id, created_at, updated_at) values (1, now(), now())");
+        jdbc.update("""
+                insert into projects(id, guest_owner_id, name, created_at, updated_at)
+                values (1, 1, 'UTC 프로젝트', '2026-12-05 07:53:43.874865', now())
+                """);
+        jdbc.update("""
+                insert into criteria_versions(id, project_id, version_no, status, created_at, updated_at)
+                values (1, 1, 1, 'DRAFT', now(), now())
+                """);
+        jdbc.update("""
+                insert into criteria_extraction_runs(criteria_version_id, status, created_at, updated_at)
+                values (1, 'COMPLETED', now(), now())
+                """);
+
+        mockMvc.perform(get("/projects").with(asGuest(sessions, 1L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.projects[0].createdAt").value("2026-12-05T07:53:43.874865Z"));
     }
 
     @Test

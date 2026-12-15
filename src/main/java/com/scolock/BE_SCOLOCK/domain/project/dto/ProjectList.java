@@ -3,7 +3,7 @@ package com.scolock.BE_SCOLOCK.domain.project.dto;
 import com.scolock.BE_SCOLOCK.domain.criteria.enums.CriteriaVersionStatus;
 import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
 import io.swagger.v3.oas.annotations.media.Schema;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Schema(description = "내 프로젝트 목록에 반환할 프로젝트 내용")
 public record ProjectList(
@@ -16,7 +16,7 @@ public record ProjectList(
         @Schema(description = "프로젝트 제작기준", example = "DRAFT")
         CriteriaVersionStatus criteriaVersionStatus, // 제작기준 확정 상태 반환
         @Schema(description = "프로젝트 생성일")
-        LocalDateTime createdAt
+        Instant createdAt
 ) {
     public static ProjectList from(Project project, CriteriaVersionStatus criteriaVersionStatus) {
         return new ProjectList(

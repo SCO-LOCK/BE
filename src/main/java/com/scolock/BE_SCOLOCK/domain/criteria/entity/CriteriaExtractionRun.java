@@ -14,7 +14,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -61,13 +61,13 @@ public class CriteriaExtractionRun extends BaseEntity {
     private String errorMessage;
 
     @Column(name = "started_at")
-    private LocalDateTime startedAt;
+    private Instant startedAt;
 
     @Column(name = "llm_called_at")
-    private LocalDateTime llmCalledAt;
+    private Instant llmCalledAt;
 
     @Column(name = "finished_at")
-    private LocalDateTime finishedAt;
+    private Instant finishedAt;
 
     @Column(name = "idempotency_key", length = 128)
     private String idempotencyKey;
@@ -85,23 +85,23 @@ public class CriteriaExtractionRun extends BaseEntity {
 
     public void startProcessing() {
         status = AiRunStatus.PROCESSING;
-        startedAt = LocalDateTime.now();
+        startedAt = Instant.now();
     }
 
     public void recordCall() {
-        llmCalledAt = LocalDateTime.now();
+        llmCalledAt = Instant.now();
     }
 
     public void complete(String result) {
         resultJson = result;
         status = AiRunStatus.COMPLETED;
-        finishedAt = LocalDateTime.now();
+        finishedAt = Instant.now();
     }
 
     public void fail(String code, String message) {
         status = AiRunStatus.FAILED;
         errorCode = code;
         errorMessage = message;
-        finishedAt = LocalDateTime.now();
+        finishedAt = Instant.now();
     }
 }

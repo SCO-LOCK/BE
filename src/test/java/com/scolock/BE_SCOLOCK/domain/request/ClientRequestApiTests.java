@@ -9,7 +9,7 @@ import com.scolock.BE_SCOLOCK.domain.request.repository.ClientRequestRepository;
 import com.scolock.BE_SCOLOCK.domain.guest.entity.GuestUser;
 import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
 import jakarta.persistence.EntityManager;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -119,6 +119,7 @@ class ClientRequestApiTests {
 
     @Test
     void createsRequestAndPersistsProjectRelationshipAndCreatedAt() throws Exception {
+        Instant beforeCreation = Instant.now();
         String response = mockMvc.perform(post("/projects/{projectId}/requests", projectId).with(asGuest(sessions, 1L))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"requestText\":\"  버튼 색상을 변경해 주세요.\\n다음 주까지 부탁드립니다.  \"}"))
@@ -132,6 +133,8 @@ class ClientRequestApiTests {
 
         Number id = JsonPath.read(response, "$.data.id");
         String createdAt = JsonPath.read(response, "$.data.createdAt");
+        assertThat(createdAt).endsWith("Z");
+        assertThat(Instant.parse(createdAt)).isBetween(beforeCreation, Instant.now());
         entityManager.flush();
         entityManager.clear();
         ClientRequest saved = clientRequestRepository.findById(id.longValue()).orElseThrow();
@@ -139,7 +142,7 @@ class ClientRequestApiTests {
         assertThat(saved.getProject().getGuestOwner().getId()).isEqualTo(1L);
         assertThat(saved.getRequestText()).isEqualTo("  버튼 색상을 변경해 주세요.\n다음 주까지 부탁드립니다.  ");
         // DB의 타임스탬프 정밀도 차이를 허용한다.
-        assertThat(saved.getCreatedAt()).isCloseTo(LocalDateTime.parse(createdAt),
+        assertThat(saved.getCreatedAt()).isCloseTo(Instant.parse(createdAt),
                 org.assertj.core.api.Assertions.within(1, java.time.temporal.ChronoUnit.MILLIS));
         assertThat(clientRequestRepository.count()).isEqualTo(1);
     }

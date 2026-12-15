@@ -12,7 +12,8 @@ import com.scolock.BE_SCOLOCK.domain.project.service.ProjectService;
 import com.scolock.BE_SCOLOCK.global.apiPayload.code.status.ErrorStatus;
 import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
 import com.scolock.BE_SCOLOCK.global.exception.GeneralException;
-import java.time.LocalDateTime;
+import java.time.Duration;
+import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,7 +31,8 @@ public class ExtractionPersistenceService {
     private final ExtractionInputCollector inputs;
     private final JsonMapper mapper;
 
-    record Submission(Long id, ExtractionInput input) {}
+    record Submission(Long id, ExtractionInput input) {
+    }
 
     public Submission submit(Long projectId, Long guestUserId, String key, String model) {
         taskGuard.lockOwner(guestUserId);
@@ -48,7 +50,7 @@ public class ExtractionPersistenceService {
             throw new GeneralException(ErrorStatus.OPERATION_NOT_ALLOWED);
         }
         taskGuard.requireIdle(guestUserId);
-        var since = LocalDateTime.now().minusHours(24);
+        var since = Instant.now().minus(Duration.ofHours(24));
         int attempt = 1;
         if (latest.isPresent()) {
             var last = latest.get();
@@ -60,7 +62,7 @@ public class ExtractionPersistenceService {
                 attempt = previousAttempt + 1;
             }
         }
-        if (runs.countByCriteriaVersionProjectGuestOwnerIdAndLlmCalledAtAfter(guestUserId, since) >= 5) {
+        if (runs.countByCriteriaVersionProjectGuestOwnerIdAndLlmCalledAtAfter(guestUserId, since) >= 10) {
             throw new GeneralException(ErrorStatus.RATE_LIMIT_EXCEEDED);
         }
         var input = inputs.collect(version);

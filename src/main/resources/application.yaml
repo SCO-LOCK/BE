@@ -9,6 +9,11 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+  jpa:
+    properties:
+      hibernate.jdbc.time_zone: UTC
+      # Map Instant to the existing MySQL DATETIME columns.
+      hibernate.type.preferred_instant_jdbc_type: TIMESTAMP
   sql:
     init:
       encoding: UTF-8
