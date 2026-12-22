@@ -14,6 +14,7 @@ import org.springframework.test.context.ActiveProfiles;
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:halfthon-seed;MODE=MySQL;DB_CLOSE_ON_EXIT=FALSE",
         "spring.sql.init.mode=always",
+        "spring.sql.init.data-locations=classpath:db/local/R__halfthon_seed.sql",
         "spring.sql.init.encoding=UTF-8",
         "spring.jpa.defer-datasource-initialization=true"
 })
@@ -43,7 +44,7 @@ class HalfthonSeedTests {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM request_analysis_runs", Integer.class)).isZero();
 
         jdbc.update("UPDATE projects SET name = '테스트 중 수정한 프로젝트 이름' WHERE id = 1");
-        var populator = new ResourceDatabasePopulator(new ClassPathResource("data.sql"));
+        var populator = new ResourceDatabasePopulator(new ClassPathResource("db/local/R__halfthon_seed.sql"));
         populator.setSqlScriptEncoding("UTF-8");
         populator.execute(dataSource);
 

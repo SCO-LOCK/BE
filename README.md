@@ -12,6 +12,7 @@
 | Web         | Spring Web MVC                            |
 | Persistence | Spring Data JPA                           |
 | Database    | MySQL (`local`, `halfthon`) · H2 (테스트) |
+| Migration   | Flyway (MySQL)                           |
 | AI          | Spring AI 2.0.2 · OpenAI                  |
 | API Docs    | springdoc-openapi 3.2.0                   |
 | Validation  | Spring Boot Starter Validation            |
@@ -25,7 +26,7 @@
 - `DB_USERNAME`, `DB_PASSWORD`, `OPENAI_API_KEY`를 실행 환경 변수로 설정합니다. 현재 설정에서는 애플리케이션 시작 시에도 API 키 설정이 필요합니다.
 - IntelliJ 실행 구성에서도 환경 변수 이름 앞뒤에 공백이 없어야 합니다. 예를 들어 ` DB_PASSWORD`는 `DB_PASSWORD`와 다른 이름이므로 비밀번호가 전달되지 않습니다.
 - `.env`를 자동으로 불러오는 설정은 없습니다. 터미널 환경 변수 또는 IDE 실행 구성에 값을 지정합니다.
-- 개발용 스키마는 `ddl-auto=update`로 갱신하며, 초기 데이터는 아래 하프톤 초기 데이터 절을 참고하세요.
+- Flyway를 처음 적용할 때는 **빈 데이터베이스**가 필요합니다. 기존 `scolock_db`에 테이블이 있다면 아래 전환 절차를 따르세요.
 - DB를 사용하는 자동 테스트는 `test` 프로필의 H2 메모리 DB와 `ddl-auto=create-drop`을 사용합니다. 테스트 설정에서 AI 키를 대체하므로 MySQL과 실제 OpenAI API 키 없이
   실행할 수 있습니다.
 
@@ -51,6 +52,34 @@ DB 계정과 AI 키는 로컬과 동일한 환경 변수를 사용합니다. 기
 `Unable to determine Dialect without JDBC metadata`가 발생하면 앞선 로그의 JDBC 연결 오류를 확인하고 MySQL 실행 여부, 데이터베이스 존재 여부, 환경 변수 이름과
 인증 정보를 확인합니다. 연결 실패 상태에서 dialect만 지정해도 DB 연결 문제는 해결되지 않습니다.
 
+## Flyway로 스키마 관리
+
+기존 로컬 DB를 보존하려면 MySQL에 새 DB를 만들고 실행 계정에 해당 DB의 테이블 생성·변경 및 데이터 읽기·쓰기 권한을 부여합니다.
+
+```sql
+CREATE DATABASE scolock_local CHARACTER SET utf8mb4;
+```
+
+실행 환경에 `LOCAL_DB_NAME=scolock_local`을 추가한 뒤 `./gradlew bootRun`을 실행합니다. 기본 DB인 `scolock_db`가 비어 있으면 이 설정은 생략할 수 있습니다.
+이력이 없는 기존 테이블을 자동으로 baseline 처리하지 않습니다.
+
+앱 시작 시 Flyway가 `src/main/resources/db/migration`의 SQL을 순서대로 적용하고 Hibernate가 `ddl-auto=validate`로 매핑을 검증합니다.
+
+- `V1__init_schema.sql`은 게스트 서비스에서 사용하는 테이블 9개와 제약조건, 인덱스를 생성합니다. 일반 회원 `User`는 `GuestPersistenceConfig`에서 제외됩니다.
+- `V2__create_spring_session_tables.sql`은 게스트 세션과 속성을 저장할 테이블 2개를 생성합니다.
+- 적용 이력은 `flyway_schema_history`에서 확인합니다. 이미 적용한 버전 파일은 수정하지 않고 다음 번호로 `V3__add_project_status.sql`과 같은 파일을 추가합니다.
+- `local`에서만 Flyway에 `db/local` 경로를 추가합니다. 기존 `halfthon`과 H2 `test` 프로필은 Flyway를 비활성화합니다.
+
+### MySQL 마이그레이션 통합 테스트
+
+로컬 MySQL에 테스트 전용 DB `scolock_flyway_test`를 만들고 `DB_USERNAME`, `DB_PASSWORD`를 설정합니다.
+아래 명령은 공통 마이그레이션, Hibernate 검증, 로컬 샘플 데이터 제외, 재실행 및 JDBC 세션 저장·조회를 확인합니다.
+포트 변수가 없으면 이 테스트는 건너뜁니다.
+
+```bash
+FLYWAY_TEST_MYSQL_PORT=3306 ./gradlew test --rerun --tests '*FlywayMigrationTests'
+```
+
 ## 프로젝트 생성 시 파일 첨부
 
 파일을 업로드하려면 서버 실행 환경에 `S3_BUCKET`(기존 버킷 이름)과 `AWS_REGION`(버킷 리전)을 설정합니다.
@@ -69,13 +98,6 @@ curl http://localhost:8081/projects \
 TXT·MD·PDF는 개당 10MB, JPG·JPEG·PNG는 개당 5MB가 상한입니다. 텍스트만 보낼 때도 `multipart/form-data`로 `name`과 `criteriaText`를 전송하고 `file` 필드는 생략합니다.
 
 TXT·MD는 UTF-8(BOM 허용)로 읽고, 텍스트 전용 PDF는 모든 페이지에서 본문을 추출합니다. 이미지·첨부 객체가 포함된 PDF와 암호화된 PDF는 차단합니다. 문서 본문은 파일별로 임시 저장합니다. JPG·JPEG·PNG는 실제 형식과 디코딩 가능 여부를 검사하며, 디코딩 메모리를 제한하기 위해 최대 2,400만 픽셀까지 처리합니다. 첨부 하나라도 검증에 실패하면 프로젝트 생성과 파일 업로드를 중단합니다.
-
-기존 MySQL DB에서 `criteria_files.text_extraction_status`가 ENUM이면 배포 전 허용 값에 `NOT_APPLICABLE`을 추가합니다.
-
-```sql
-ALTER TABLE criteria_files MODIFY text_extraction_status
-    ENUM('COMPLETED', 'FAILED', 'PENDING', 'NOT_APPLICABLE') NOT NULL DEFAULT 'PENDING';
-```
 
 ## 프로젝트 AI 제작 기준 추출
 
@@ -161,8 +183,8 @@ ALTER TABLE criteria_files MODIFY text_extraction_status
 
 ## 하프톤 API 테스트 초기 데이터
 
-`src/main/resources/data.sql`은 `local`, `halfthon` 프로필에서 Hibernate 스키마 생성/갱신 후 UTF-8로 자동 실행됩니다.
-일반 자동 테스트의 `test` 프로필에서는 실행하지 않습니다. 현재 두 실행 프로필은 MySQL을 사용합니다.
+`local`에서는 Flyway가 `src/main/resources/db/local/R__halfthon_seed.sql`을 최초 실행 시와 파일 내용이 변경될 때 적용합니다.
+기존 `halfthon` 프로필은 같은 파일을 Spring SQL 초기화로 실행합니다. 공통 마이그레이션에는 샘플 데이터가 없습니다.
 
 | 데이터    | ID  | 내용                                             |
 |-----------|-----|--------------------------------------------------|
