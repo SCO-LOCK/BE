@@ -9,14 +9,23 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+  flyway:
+    enabled: true
+    validate-migration-naming: true
   jpa:
+    hibernate:
+      ddl-auto: validate
     properties:
       hibernate.jdbc.time_zone: UTC
       # Map Instant to the existing MySQL DATETIME columns.
       hibernate.type.preferred_instant_jdbc_type: TIMESTAMP
   sql:
     init:
+      mode: never
       encoding: UTF-8
+  session:
+    jdbc:
+      initialize-schema: never
   ai:
     openai:
       api-key: ${OPENAI_API_KEY}

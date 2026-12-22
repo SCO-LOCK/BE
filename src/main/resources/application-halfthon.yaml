@@ -6,9 +6,12 @@ spring:
         forceConnectionTimeZoneToSession: true
     url: ${DB_URL}
 
+  flyway:
+    enabled: false
   sql:
     init:
       mode: always
+      data-locations: classpath:db/local/R__halfthon_seed.sql
   jpa:
     defer-datasource-initialization: true
     hibernate:
@@ -19,8 +22,6 @@ spring:
 
   session:
     timeout: 7d
-    jdbc:
-      initialize-schema: never
 
 app:
   guest:
