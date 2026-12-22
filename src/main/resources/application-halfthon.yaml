@@ -1,0 +1,32 @@
+spring:
+  datasource:
+    hikari:
+      data-source-properties:
+        connectionTimeZone: "+00:00"
+        forceConnectionTimeZoneToSession: true
+    url: ${DB_URL}
+
+  sql:
+    init:
+      mode: always
+  jpa:
+    defer-datasource-initialization: true
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+
+  session:
+    timeout: 7d
+    jdbc:
+      initialize-schema: never
+
+app:
+  guest:
+    cookie-secure: ${GUEST_COOKIE_SECURE:true}
+    cookie-same-site: ${GUEST_COOKIE_SAME_SITE:Lax}
+    allowed-origins: ${GUEST_ALLOWED_ORIGINS:http://localhost:3000}
+
+server:
+  port: ${PORT:8081}

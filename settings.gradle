@@ -1,1 +1,10 @@
+pluginManagement {
+    repositories {
+        if (System.getenv('GITHUB_ACTIONS') == 'true') {
+            maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+        }
+        gradlePluginPortal()
+    }
+}
+
 rootProject.name = 'BE_SCOLOCK'

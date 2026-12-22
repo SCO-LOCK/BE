@@ -1,0 +1,35 @@
+spring:
+  application:
+    name: BE_SCOLOCK
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 31MB
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    properties:
+      hibernate.jdbc.time_zone: UTC
+      # Map Instant to the existing MySQL DATETIME columns.
+      hibernate.type.preferred_instant_jdbc_type: TIMESTAMP
+  sql:
+    init:
+      encoding: UTF-8
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY}
+      chat:
+        model: ${OPENAI_MODEL:gpt-4o-mini}
+  profiles:
+    default: local
+
+server:
+  port: 8081
+
+app:
+  s3:
+    bucket: ${S3_BUCKET:}
+  analysis:
+    timeout: ${AI_ANALYSIS_TIMEOUT:60s}

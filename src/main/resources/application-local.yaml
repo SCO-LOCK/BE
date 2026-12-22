@@ -1,0 +1,26 @@
+spring:
+  datasource:
+    hikari:
+      data-source-properties:
+        connectionTimeZone: "+00:00"
+        forceConnectionTimeZoneToSession: true
+    url: "jdbc:mysql://localhost:3306/scolock_db?allowPublicKeyRetrieval=true&useSSL=false&characterEncoding=UTF-8"
+  sql:
+    init:
+      mode: always
+  jpa:
+    defer-datasource-initialization: true
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    show-sql: true
+  session:
+    timeout: 7d
+    jdbc:
+      initialize-schema: never
+
+app:
+  guest:
+    cookie-secure: false
+    cookie-same-site: Lax
+    allowed-origins: http://localhost:3000,http://localhost:5173
