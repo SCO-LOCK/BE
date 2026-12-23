@@ -8,6 +8,11 @@ Project SCOLOCK {
 // Enum
 // ======================================
 
+Enum SocialProvider {
+  GOOGLE
+  KAKAO
+}
+
 Enum ExtractionStatus {
   PENDING
   COMPLETED
@@ -39,12 +44,13 @@ Enum RequestAnalysisClassification {
 // 실제 JPA 생성 DDL은 Hibernate/DB 기본 정밀도를 따른다.
 
 // ======================================
-// 1. 사용자 (카카오 로그인)
+// 1. 사용자 (소셜 로그인)
 // ======================================
 
 Table users {
   id bigint [pk, increment]
-  kakao_id bigint [not null, unique, note: '카카오 앱 사용자 고유 ID']
+  provider SocialProvider [not null, note: '소셜 로그인 제공자']
+  provider_id varchar(255) [not null, note: '제공자가 발급한 사용자 고유 ID. 대소문자를 구분한다(utf8mb4_bin).']
   email varchar(254) [note: '선택 정보, 로그인 식별에 사용하지 않음']
   display_name varchar(100)
   profile_image_url varchar(1024)
@@ -52,7 +58,11 @@ Table users {
   created_at datetime [not null]
   updated_at datetime [not null]
 
-  Note: '카카오 OAuth2 로그인 사용자'
+  indexes {
+    (provider, provider_id) [unique, name: 'uk_users_provider_provider_id']
+  }
+
+  Note: '소셜 로그인 제공자와 해당 제공자의 사용자 ID 조합으로 회원을 식별한다.'
 }
 
 // ======================================
