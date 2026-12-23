@@ -1,5 +1,8 @@
 package com.scolock.BE_SCOLOCK.domain;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import com.scolock.BE_SCOLOCK.domain.analysis.entity.RequestAnalysisItem;
 import com.scolock.BE_SCOLOCK.domain.analysis.entity.RequestAnalysisRun;
 import com.scolock.BE_SCOLOCK.domain.analysis.enums.RequestAnalysisClassification;
@@ -9,9 +12,9 @@ import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaItem;
 import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaVersion;
 import com.scolock.BE_SCOLOCK.domain.criteria.enums.CriteriaVersionStatus;
 import com.scolock.BE_SCOLOCK.domain.criteria.enums.ExtractionStatus;
+import com.scolock.BE_SCOLOCK.domain.guest.entity.GuestUser;
 import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
 import com.scolock.BE_SCOLOCK.domain.request.entity.ClientRequest;
-import com.scolock.BE_SCOLOCK.domain.guest.entity.GuestUser;
 import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
@@ -20,9 +23,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -130,7 +130,8 @@ class EntityMappingTests {
         Project project = persist(Project.builder().guestOwner(guest).name("프로젝트").build());
         CriteriaVersion version = persist(CriteriaVersion.builder().project(project).versionNo(1).build());
         ClientRequest request = persist(ClientRequest.builder().project(project).requestText("요청").build());
-        RequestAnalysisRun run = persist(RequestAnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
+        RequestAnalysisRun run = persist(
+                RequestAnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
         entityManager.flush();
         entityManager.clear();
 
@@ -142,9 +143,9 @@ class EntityMappingTests {
     }
 
     @Test
-    void excludesUserFromGuestPersistence() {
+    void includesUserInPersistence() {
         assertThat(entityManager.getMetamodel().getEntities())
-                .noneMatch(entity -> entity.getName().equals("User"));
+                .anyMatch(entity -> entity.getName().equals("User"));
     }
 
     @Test
@@ -164,7 +165,8 @@ class EntityMappingTests {
         Project project = persist(Project.builder().guestOwner(guest).name("프로젝트").build());
         CriteriaVersion version = persist(CriteriaVersion.builder().project(project).versionNo(1).build());
         ClientRequest request = persist(ClientRequest.builder().project(project).requestText("요청").build());
-        RequestAnalysisRun run = persist(RequestAnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
+        RequestAnalysisRun run = persist(
+                RequestAnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
         RequestAnalysisItem item = persist(RequestAnalysisItem.builder().analysisRun(run).itemOrder(1)
                 .title("색상 확인").classification(RequestAnalysisClassification.MISSING_INFO)
                 .reason("색상 값 누락").suggestedQuestion("어떤 색상인가요?").build());
@@ -183,7 +185,8 @@ class EntityMappingTests {
         Project project = persist(Project.builder().guestOwner(guest).name("프로젝트").build());
         CriteriaVersion version = persist(CriteriaVersion.builder().project(project).versionNo(1).build());
         ClientRequest request = persist(ClientRequest.builder().project(project).requestText("요청").build());
-        RequestAnalysisRun run = persist(RequestAnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
+        RequestAnalysisRun run = persist(
+                RequestAnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
         persist(RequestAnalysisItem.builder().analysisRun(run).itemOrder(1).requestExcerpt("요청")
                 .title("요청 의미 확인").suggestedQuestion("어떤 의미인가요?")
                 .classification(RequestAnalysisClassification.AMBIGUOUS).reason("요청 해석 확인 필요").build());
