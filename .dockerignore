@@ -4,3 +4,5 @@ build
 .git
 .github
 *.iml
+.env
+.env.*

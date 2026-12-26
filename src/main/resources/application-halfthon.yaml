@@ -20,9 +20,6 @@ spring:
       hibernate:
         format_sql: true
 
-  session:
-    timeout: 7d
-
 app:
   guest:
     cookie-secure: ${GUEST_COOKIE_SECURE:true}

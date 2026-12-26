@@ -11,13 +11,38 @@
 | Build Tool  | Gradle 9.8.2 (Wrapper)                    |
 | Web         | Spring Web MVC                            |
 | Persistence | Spring Data JPA                           |
-| Database    | MySQL (`local`, `halfthon`) · H2 (테스트) |
+| Database    | MySQL (`local`, `dev`, `halfthon`) · H2 (테스트) |
 | Migration   | Flyway (MySQL)                           |
 | AI          | Spring AI 2.0.2 · OpenAI                  |
 | API Docs    | springdoc-openapi 3.2.0                   |
 | Validation  | Spring Boot Starter Validation            |
 | Library     | Lombok                                    |
 | Test        | Spring Boot Test · JUnit Platform         |
+
+## Spring 프로필
+
+| 프로필 | DB | 스키마 관리 | 샘플 데이터 |
+|---|---|---|---|
+| `local` (기본값) | 로컬 MySQL | Flyway + Hibernate 검증 | `db/local` 포함 |
+| `dev` | 개발 서버 MySQL (RDS) | Flyway + Hibernate 검증 | 없음 |
+| `test` | H2 메모리 DB | Hibernate `create-drop` | 테스트별 설정 |
+| `halfthon` (기존 배포) | 기존 MySQL | Hibernate `update` | Spring SQL 초기화 |
+
+### AWS 개발 서버 실행
+
+배포할 때는 `SPRING_PROFILES_ACTIVE=dev`만 지정합니다. [환경 변수 예시](.env.dev.example)를 참고해 실행 환경에 값을 주입하세요. 애플리케이션은 `.env.dev` 파일을 자동으로 읽지 않습니다.
+
+| 환경 변수 | 설정 방법 |
+|---|---|
+| `DB_URL` | RDS MySQL JDBC URL. 예시 형식은 `jdbc:mysql://<RDS 엔드포인트>:3306/scolock_db` |
+| `DB_USERNAME`, `DB_PASSWORD` | 대상 DB에서 마이그레이션과 데이터 읽기·쓰기가 가능한 계정 |
+| `OPENAI_API_KEY` | 애플리케이션 시작에 필요한 API 키 |
+| `GUEST_ALLOWED_ORIGINS` | 허용할 프론트엔드 주소. 경로와 끝의 슬래시를 제외하고 여러 주소는 쉼표로 구분 |
+| `GUEST_COOKIE_SECURE`, `GUEST_COOKIE_SAME_SITE` | 기본값은 `true`, `Lax`. 프론트와 API가 서로 다른 사이트라면 HTTPS에서 `true`, `None`으로 설정 |
+| `PORT` | 기본값 `8081` |
+| `S3_BUCKET`, `AWS_REGION` | 파일 업로드를 사용할 때 지정 |
+
+최초 배포 전 빈 DB를 준비합니다. 앱이 시작되면 `flyway_schema_history`에서 공통 마이그레이션 적용 이력을 확인할 수 있습니다. `dev`에서는 SQL 출력과 Open Session in View를 끕니다.
 
 ## 로컬 실행 및 테스트
 
@@ -27,8 +52,7 @@
 - IntelliJ 실행 구성에서도 환경 변수 이름 앞뒤에 공백이 없어야 합니다. 예를 들어 ` DB_PASSWORD`는 `DB_PASSWORD`와 다른 이름이므로 비밀번호가 전달되지 않습니다.
 - `.env`를 자동으로 불러오는 설정은 없습니다. 터미널 환경 변수 또는 IDE 실행 구성에 값을 지정합니다.
 - Flyway를 처음 적용할 때는 **빈 데이터베이스**가 필요합니다. 기존 `scolock_db`에 테이블이 있다면 아래 전환 절차를 따르세요.
-- DB를 사용하는 자동 테스트는 `test` 프로필의 H2 메모리 DB와 `ddl-auto=create-drop`을 사용합니다. 테스트 설정에서 AI 키를 대체하므로 MySQL과 실제 OpenAI API 키 없이
-  실행할 수 있습니다.
+- 기본 테스트는 `test` 프로필과 H2를 사용하며 실제 OpenAI API 키가 필요하지 않습니다. MySQL 통합 테스트는 별도로 활성화합니다.
 
 macOS / Linux:
 
@@ -73,7 +97,7 @@ CREATE DATABASE scolock_local CHARACTER SET utf8mb4;
 ### MySQL 마이그레이션 통합 테스트
 
 로컬 MySQL에 테스트 전용 DB `scolock_flyway_test`를 만들고 `DB_USERNAME`, `DB_PASSWORD`를 설정합니다.
-아래 명령은 공통 마이그레이션, Hibernate 검증, 로컬 샘플 데이터 제외, 재실행 및 JDBC 세션 저장·조회를 확인합니다.
+아래 명령은 `dev` 프로필에서 DB 연결을 로컬 테스트 전용 DB로 지정해 공통 마이그레이션, Hibernate 검증, 로컬 샘플 데이터 제외, 재실행 및 JDBC 세션 저장·조회를 확인합니다.
 포트 변수가 없으면 이 테스트는 건너뜁니다.
 
 ```bash

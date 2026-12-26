@@ -1,0 +1,21 @@
+spring:
+  datasource:
+    url: ${DB_URL}
+    hikari:
+      data-source-properties:
+        connectionTimeZone: "+00:00"
+        forceConnectionTimeZoneToSession: true
+  flyway:
+    locations: classpath:db/migration
+  jpa:
+    open-in-view: false
+    show-sql: false
+
+app:
+  guest:
+    allowed-origins: ${GUEST_ALLOWED_ORIGINS}
+    cookie-secure: ${GUEST_COOKIE_SECURE:true}
+    cookie-same-site: ${GUEST_COOKIE_SAME_SITE:Lax}
+
+server:
+  port: ${PORT:8081}

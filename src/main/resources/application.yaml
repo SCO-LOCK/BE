@@ -24,6 +24,7 @@ spring:
       mode: never
       encoding: UTF-8
   session:
+    timeout: 7d
     jdbc:
       initialize-schema: never
   ai:
