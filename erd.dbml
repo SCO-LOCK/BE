@@ -13,6 +13,11 @@ Enum SocialProvider {
   KAKAO
 }
 
+Enum AgreementType {
+  TERMS_OF_SERVICE
+  PRIVACY_CONSENT
+}
+
 Enum ExtractionStatus {
   PENDING
   COMPLETED
@@ -52,6 +57,7 @@ Table users {
   provider SocialProvider [not null, note: '소셜 로그인 제공자']
   provider_id varchar(255) [not null, note: '제공자가 발급한 사용자 고유 ID. 대소문자를 구분한다(utf8mb4_bin).']
   email varchar(254) [note: '선택 정보, 로그인 식별에 사용하지 않음']
+  verified boolean [not null, default: false, note: '소셜 로그인 제공자가 확인한 이메일 인증 여부. 약관 동의 이력은 user_agreements에서 관리한다.']
   display_name varchar(100)
   profile_image_url varchar(1024)
   last_login_at datetime
@@ -63,6 +69,20 @@ Table users {
   }
 
   Note: '소셜 로그인 제공자와 해당 제공자의 사용자 ID 조합으로 회원을 식별한다.'
+}
+
+Table user_agreements {
+  id bigint [pk, increment]
+  user_id bigint [not null]
+  agreement_type AgreementType [not null]
+  agreement_version varchar(50) [not null, note: '동의한 문서의 버전']
+  agreed_at datetime [not null]
+
+  indexes {
+    (user_id, agreement_type, agreement_version) [unique, name: 'uk_user_agreements_user_type_version']
+  }
+
+  Note: '회원이 동의한 이용약관과 개인정보 수집·이용 동의서의 버전별 이력'
 }
 
 // ======================================
@@ -251,6 +271,9 @@ Table request_analysis_items {
 // ======================================
 // 테이블 관계 (Foreign Keys)
 // ======================================
+
+// 사용자 → 약관 동의 이력 (1:N)
+Ref: user_agreements.user_id > users.id [delete: restrict, update: restrict]
 
 // 사용자 → 프로젝트 (1:N)
 Ref: projects.owner_id > users.id [delete: restrict, update: restrict]
