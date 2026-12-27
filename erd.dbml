@@ -85,6 +85,24 @@ Table user_agreements {
   Note: '회원이 동의한 이용약관과 개인정보 수집·이용 동의서의 버전별 이력'
 }
 
+Table auth_sessions {
+  id binary(16) [pk, note: '로그인 세션 UUID. Access Token의 sid에 사용한다.']
+  user_id bigint [not null]
+  refresh_token_hash varchar(64) [not null, note: 'Refresh Token의 SHA-256 해시']
+  expires_at datetime [not null, note: '세션 만료 시각']
+  revoked_at datetime [note: '세션 무효화 시각']
+  version bigint [not null, note: '낙관적 락 버전']
+  created_at datetime [not null]
+  updated_at datetime [not null]
+
+  indexes {
+    user_id [name: 'idx_auth_sessions_user_id']
+    refresh_token_hash [unique, name: 'uk_auth_sessions_refresh_token_hash']
+  }
+
+  Note: '회원은 여러 로그인 세션을 가질 수 있으며 각 세션을 개별적으로 무효화할 수 있다.'
+}
+
 // ======================================
 // 2. 프로젝트
 // ======================================
@@ -274,6 +292,9 @@ Table request_analysis_items {
 
 // 사용자 → 약관 동의 이력 (1:N)
 Ref: user_agreements.user_id > users.id [delete: restrict, update: restrict]
+
+// 사용자 → 로그인 세션 (1:N)
+Ref fk_auth_sessions_user: auth_sessions.user_id > users.id [delete: restrict, update: restrict]
 
 // 사용자 → 프로젝트 (1:N)
 Ref: projects.owner_id > users.id [delete: restrict, update: restrict]

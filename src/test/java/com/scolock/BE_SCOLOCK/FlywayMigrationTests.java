@@ -26,7 +26,7 @@ class FlywayMigrationTests {
             @Autowired Flyway flyway, @Autowired JdbcTemplate jdbc) {
         assertThat(jdbc.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE success = 1 ORDER BY installed_rank",
-                String.class)).startsWith("1", "2", "3", "4", "5");
+                String.class)).startsWith("1", "2", "3", "4", "5", "6");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM client_requests", Integer.class)).isZero();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
     }
