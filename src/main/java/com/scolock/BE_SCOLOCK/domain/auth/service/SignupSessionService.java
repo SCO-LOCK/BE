@@ -6,6 +6,7 @@ import com.scolock.BE_SCOLOCK.global.apiPayload.code.status.ErrorStatus;
 import com.scolock.BE_SCOLOCK.global.exception.GeneralException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import java.time.Clock;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -16,16 +17,20 @@ public class SignupSessionService {
 
     private final String termsVersion;
     private final String privacyVersion;
+    private final Clock clock;
 
     public SignupSessionService(@Value("${app.agreements.terms-version}") String termsVersion,
-                                @Value("${app.agreements.privacy-version}") String privacyVersion) {
+                                @Value("${app.agreements.privacy-version}") String privacyVersion,
+                                Clock clock) {
         this.termsVersion = termsVersion;
         this.privacyVersion = privacyVersion;
+        this.clock = clock;
     }
 
     public void save(HttpServletRequest request, SocialUserInfo socialUserInfo) {
         HttpSession session = request.getSession(true);
-        session.setAttribute(PENDING_SIGNUP, PendingSignup.create(socialUserInfo, termsVersion, privacyVersion));
+        session.setAttribute(PENDING_SIGNUP,
+                PendingSignup.create(socialUserInfo, termsVersion, privacyVersion, clock));
     }
 
     public PendingSignup get(HttpServletRequest request) {
@@ -43,7 +48,7 @@ public class SignupSessionService {
             );
         }
 
-        if (pendingSignup.isExpired()
+        if (pendingSignup.isExpired(clock)
                 || !termsVersion.equals(pendingSignup.termsVersion())
                 || !privacyVersion.equals(pendingSignup.privacyVersion())) {
             session.removeAttribute(PENDING_SIGNUP);

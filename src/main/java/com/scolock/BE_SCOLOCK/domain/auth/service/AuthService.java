@@ -8,7 +8,7 @@ import com.scolock.BE_SCOLOCK.domain.user.enums.SocialProvider;
 import com.scolock.BE_SCOLOCK.domain.user.repository.UserRepository;
 import com.scolock.BE_SCOLOCK.global.apiPayload.code.status.ErrorStatus;
 import com.scolock.BE_SCOLOCK.global.exception.GeneralException;
-import java.time.Instant;
+import java.time.Clock;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,6 +20,7 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final AgreementService agreementService;
+    private final Clock clock;
 
     @Transactional
     public Optional<User> login(SocialUserInfo info) {
@@ -27,13 +28,13 @@ public class AuthService {
         if (member.isEmpty()) {
             requireVerifiedGoogleEmail(info);
         }
-        member.ifPresent(user -> user.updateLastLoginAt(Instant.now()));
+        member.ifPresent(user -> user.updateLastLoginAt(clock.instant()));
         return member;
     }
 
     @Transactional
     public User completeSignup(PendingSignup pending, boolean termsAgreed, boolean privacyAgreed) {
-        if (pending.isExpired()) {
+        if (pending.isExpired(clock)) {
             throw new GeneralException(ErrorStatus.SIGNUP_SESSION_EXPIRED);
         }
         SocialUserInfo info = pending.socialUserInfo();
@@ -56,7 +57,7 @@ public class AuthService {
                 .build()));
         agreementService.recordSignupAgreements(user, termsAgreed, privacyAgreed,
                 pending.termsVersion(), pending.privacyVersion());
-        user.updateLastLoginAt(Instant.now());
+        user.updateLastLoginAt(clock.instant());
         return user;
     }
 
