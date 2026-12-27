@@ -69,19 +69,13 @@ public class AuthSessionService {
     // Refresh Token 재발급
     @Transactional
     public IssuedSession rotateRefreshToken(String refreshToken) {
-        if (refreshToken == null || !REFRESH_TOKEN_PATTERN.matcher(refreshToken).matches()) {
-            throw new GeneralException(ErrorStatus.UNAUTHORIZED);
-        }
-
         Instant now = clock.instant();
-        String tokenHash = refreshTokenProvider.hashRefreshToken(refreshToken);
 
-        AuthSession session = authSessionRepository
-                .findByRefreshTokenHash(tokenHash)
-                .filter(authSession -> authSession.isActive(now))
-                .filter(authSession -> authSession.getUser().isVerified())
-                .orElseThrow(() ->
-                        new GeneralException(ErrorStatus.UNAUTHORIZED));
+        AuthSession session = findSessionByRefreshToken(refreshToken);
+
+        if (!session.isActive(now) || !session.getUser().isVerified()) {
+            throw new GeneralException(ErrorStatus.INVALID_REFRESH_TOKEN);
+        }
 
         String newRefreshToken = refreshTokenProvider.createRefreshToken();
         String newTokenHash = refreshTokenProvider.hashRefreshToken(newRefreshToken);
@@ -98,11 +92,9 @@ public class AuthSessionService {
 
     // 현재 기기 로그아웃
     @Transactional
-    public void revokeSession(Long userId, UUID sessionId) {
-        Instant now = clock.instant();
-
-        authSessionRepository.findByIdAndUserId(sessionId, userId)
-                .ifPresent(session -> session.revoke(now));
+    public void revokeSession(String refreshToken) {
+        AuthSession session = findSessionByRefreshToken(refreshToken);
+        session.revoke(clock.instant());
     }
 
     // 전체 기기 로그아웃
@@ -111,5 +103,17 @@ public class AuthSessionService {
         Instant now = clock.instant();
         authSessionRepository.findAllByUserIdAndRevokedAtIsNull(userId)
                 .forEach(session -> session.revoke(now));
+    }
+
+    // RT 형식 검증 및 로그인 세션 조회
+    private AuthSession findSessionByRefreshToken(String refreshToken) {
+        if (refreshToken == null || !REFRESH_TOKEN_PATTERN.matcher(refreshToken).matches()) {
+            throw new GeneralException(ErrorStatus.INVALID_REFRESH_TOKEN);
+        }
+
+        String tokenHash = refreshTokenProvider.hashRefreshToken(refreshToken);
+
+        return authSessionRepository.findByRefreshTokenHash(tokenHash)
+                .orElseThrow(() -> new GeneralException(ErrorStatus.INVALID_REFRESH_TOKEN));
     }
 }
