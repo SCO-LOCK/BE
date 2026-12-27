@@ -1,6 +1,7 @@
 package com.scolock.BE_SCOLOCK.global.config;
 
 import com.scolock.BE_SCOLOCK.global.security.jwt.JwtProperties;
+import com.scolock.BE_SCOLOCK.global.security.jwt.JwtSessionValidator;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Base64;
@@ -11,9 +12,11 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtAudienceValidator;
-import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
@@ -49,7 +52,11 @@ public class JwtConfig {
     }
 
     @Bean
-    public JwtDecoder jwtDecoder(SecretKey jwtSecretKey, JwtProperties properties, Clock clock
+    public JwtDecoder jwtDecoder(
+            SecretKey jwtSecretKey,
+            JwtProperties properties,
+            Clock clock,
+            JwtSessionValidator jwtSessionValidator
     ) {
         NimbusJwtDecoder decoder =
                 NimbusJwtDecoder.withSecretKey(jwtSecretKey)
@@ -62,21 +69,23 @@ public class JwtConfig {
         timestampValidator.setClock(clock);
         timestampValidator.setAllowEmptyExpiryClaim(false);
 
-        decoder.setJwtValidator(
+        OAuth2TokenValidator<Jwt> defaultValidator =
                 new DelegatingOAuth2TokenValidator<>(
                         timestampValidator,
                         new JwtIssuerValidator(properties.issuer()),
-                        new JwtAudienceValidator(properties.audience()),
-                        new JwtClaimValidator<String>(
-                                "sub",
-                                value -> value != null && !value.isBlank()
-                        ),
-                        new JwtClaimValidator<String>(
-                                "sid",
-                                value -> value != null && !value.isBlank()
-                        )
-                )
-        );
+                        new JwtAudienceValidator(properties.audience())
+                );
+
+        decoder.setJwtValidator(jwt -> {
+            OAuth2TokenValidatorResult result =
+                    defaultValidator.validate(jwt);
+
+            if (result.hasErrors()) {
+                return result;
+            }
+
+            return jwtSessionValidator.validate(jwt);
+        });
 
         return decoder;
     }

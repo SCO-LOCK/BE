@@ -45,15 +45,6 @@ public class AgreementController {
     }
 
     @PostMapping
-    public ApiResponse<Void> agree(HttpServletRequest request, OAuth2AuthenticationToken authentication,
-                                   @RequestBody AgreementRequest input) {
-        PendingSignup pending = currentSignup(request, authentication);
-        authService.completeSignup(pending, input.termsAgreed(), input.privacyAgreed());
-        signupSessionService.clear(request);
-        return ApiResponse.onSuccess(null);
-    }
-
-    @PostMapping
     public ApiResponse<TokenResponse> agree(
             HttpServletRequest request,
             HttpServletResponse response,
@@ -61,21 +52,20 @@ public class AgreementController {
             @RequestBody AgreementRequest input
     ) {
         PendingSignup pending = currentSignup(request, authentication);
-        // 회원가입 및 약관 동의 완료
+
         User user = authService.completeSignup(
                 pending,
                 input.termsAgreed(),
                 input.privacyAgreed()
         );
-        // AT 및 RT 발급
+
         TokenPair tokenPair = tokenService.issueTokens(user);
-        // RT 쿠키 생성
+
         ResponseCookie refreshCookie =
                 refreshTokenCookieProvider.createCookie(
                         tokenPair.refreshToken(),
                         tokenPair.refreshTokenExpiresAt()
                 );
-
         response.addHeader(
                 HttpHeaders.SET_COOKIE,
                 refreshCookie.toString()
@@ -83,8 +73,8 @@ public class AgreementController {
 
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
 
-        // 임시 회원가입 정보 제거
-        signupSessionService.clear(request);
+        // 회원가입 완료 후 OAuth2 임시 세션 무효화
+        signupSessionService.invalidate(request);
 
         return ApiResponse.onSuccess(TokenResponse.from(tokenPair));
     }

@@ -68,6 +68,7 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
 
             // 기존 회원 로그인
             TokenPair tokenPair = tokenService.issueTokens(member.get());
+            signupSessionService.invalidate(request);
             writeTokenResponse(response, tokenPair);
 
         } catch (GeneralException exception) {
