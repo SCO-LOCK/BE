@@ -18,3 +18,5 @@ app:
     cookie-secure: false
     cookie-same-site: Lax
     allowed-origins: http://localhost:3000,http://localhost:5173
+  refresh-cookie:
+    secure: false
