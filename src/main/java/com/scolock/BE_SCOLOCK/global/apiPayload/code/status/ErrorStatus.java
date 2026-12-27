@@ -45,7 +45,12 @@ public enum ErrorStatus implements BaseErrorCode {
     // ANALYSIS
     ANALYSIS_NOT_FOUND(HttpStatus.NOT_FOUND, "ANALYSIS404", "분석을 찾을 수 없습니다."),
     ANALYSIS_IN_PROGRESS(HttpStatus.CONFLICT, "ANALYSIS409", "이미 분석 중인 요청입니다."),
-    ANALYSIS_ALREADY_COMPLETED(HttpStatus.CONFLICT, "ANALYSIS409_COMPLETED", "이미 분석이 완료된 요청입니다.");
+    ANALYSIS_ALREADY_COMPLETED(HttpStatus.CONFLICT, "ANALYSIS409_COMPLETED", "이미 분석이 완료된 요청입니다."),
+
+    // AUTH
+    EMAIL_NOT_VERIFIED(HttpStatus.FORBIDDEN, "AUTH403_1", "이메일 인증이 완료된 계정만 가입할 수 있습니다."),
+    SIGNUP_SESSION_EXPIRED(HttpStatus.UNAUTHORIZED, "AUTH401_1", "회원가입 세션이 만료되었습니다. 다시 로그인해주세요."),
+    REQUIRED_AGREEMENT_MISSING(HttpStatus.BAD_REQUEST, "AUTH400_1", "필수 약관에 동의해주세요.");
 
     private final HttpStatus httpStatus;
     private final String code;
