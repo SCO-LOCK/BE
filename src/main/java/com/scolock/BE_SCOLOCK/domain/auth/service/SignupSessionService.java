@@ -6,6 +6,7 @@ import com.scolock.BE_SCOLOCK.global.apiPayload.code.status.ErrorStatus;
 import com.scolock.BE_SCOLOCK.global.exception.GeneralException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -13,9 +14,18 @@ public class SignupSessionService {
 
     private static final String PENDING_SIGNUP = "pendingSignup";
 
+    private final String termsVersion;
+    private final String privacyVersion;
+
+    public SignupSessionService(@Value("${app.agreements.terms-version}") String termsVersion,
+                                @Value("${app.agreements.privacy-version}") String privacyVersion) {
+        this.termsVersion = termsVersion;
+        this.privacyVersion = privacyVersion;
+    }
+
     public void save(HttpServletRequest request, SocialUserInfo socialUserInfo) {
         HttpSession session = request.getSession(true);
-        session.setAttribute(PENDING_SIGNUP, PendingSignup.create(socialUserInfo));
+        session.setAttribute(PENDING_SIGNUP, PendingSignup.create(socialUserInfo, termsVersion, privacyVersion));
     }
 
     public PendingSignup get(HttpServletRequest request) {
@@ -33,7 +43,9 @@ public class SignupSessionService {
             );
         }
 
-        if (pendingSignup.isExpired()) {
+        if (pendingSignup.isExpired()
+                || !termsVersion.equals(pendingSignup.termsVersion())
+                || !privacyVersion.equals(pendingSignup.privacyVersion())) {
             session.removeAttribute(PENDING_SIGNUP);
             throw new GeneralException(ErrorStatus.SIGNUP_SESSION_EXPIRED);
         }

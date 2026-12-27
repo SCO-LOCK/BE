@@ -7,7 +7,7 @@ public record SocialUserInfo(
         SocialProvider provider,
         String providerId,
         String email,
-        Boolean verified,
+        boolean emailVerified,
         String displayName,
         String profileImageUrl
 ) implements Serializable {

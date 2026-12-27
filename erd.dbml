@@ -57,7 +57,7 @@ Table users {
   provider SocialProvider [not null, note: '소셜 로그인 제공자']
   provider_id varchar(255) [not null, note: '제공자가 발급한 사용자 고유 ID. 대소문자를 구분한다(utf8mb4_bin).']
   email varchar(254) [note: '선택 정보, 로그인 식별에 사용하지 않음']
-  verified boolean [not null, default: false, note: '소셜 로그인 제공자가 확인한 이메일 인증 여부. 약관 동의 이력은 user_agreements에서 관리한다.']
+  verified boolean [not null, default: false, note: '서비스 이용약관과 개인정보 수집·이용에 모두 동의하면 true. 약관별 버전과 동의 시각은 user_agreements에 기록한다.']
   display_name varchar(100)
   profile_image_url varchar(1024)
   last_login_at datetime

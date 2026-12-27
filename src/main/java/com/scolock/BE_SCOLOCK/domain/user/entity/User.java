@@ -40,6 +40,10 @@ public class User extends BaseEntity {
     @Column(name = "email", length = 254)
     private String email;
 
+    // 서비스 이용약관과 개인정보 수집·이용에 모두 동의했는지 나타낸다.
+    @Column(name = "verified", nullable = false)
+    private boolean verified;
+
     @Column(name = "display_name", length = 100)
     private String displayName;
 
@@ -62,6 +66,10 @@ public class User extends BaseEntity {
         this.email = email;
         this.displayName = displayName;
         this.profileImageUrl = profileImageUrl;
+    }
+
+    public void completeAgreement() {
+        this.verified = true;
     }
 
     public void updateLastLoginAt(Instant loginAt) {

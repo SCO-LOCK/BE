@@ -4,11 +4,16 @@ import java.io.Serializable;
 import java.time.Duration;
 import java.time.Instant;
 
-public record PendingSignup(SocialUserInfo socialUserInfo, Instant createdAt) implements Serializable {
+public record PendingSignup(
+        SocialUserInfo socialUserInfo,
+        Instant createdAt,
+        String termsVersion,
+        String privacyVersion
+) implements Serializable {
     private static final Duration EXPIRATION = Duration.ofMinutes(10);
 
-    public static PendingSignup create(SocialUserInfo socialUserInfo) {
-        return new PendingSignup(socialUserInfo, Instant.now());
+    public static PendingSignup create(SocialUserInfo socialUserInfo, String termsVersion, String privacyVersion) {
+        return new PendingSignup(socialUserInfo, Instant.now(), termsVersion, privacyVersion);
     }
 
     public boolean isExpired() {

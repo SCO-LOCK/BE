@@ -53,6 +53,8 @@ class AgreementServiceTests {
         entityManager.flush();
         entityManager.clear();
 
+        assertThat(users.findById(user.getId()).orElseThrow().isVerified()).isTrue();
+        assertThat(users.findById(other.getId()).orElseThrow().isVerified()).isFalse();
         var saved = agreements.findAll();
         assertThat(saved).extracting(UserAgreement::getAgreementType, UserAgreement::getAgreementVersion)
                 .containsExactlyInAnyOrder(tuple(TERMS_OF_SERVICE, "1.0"), tuple(PRIVACY_CONSENT, "2.1"));
@@ -95,6 +97,7 @@ class AgreementServiceTests {
         User user = createUser("first");
         assertThatThrownBy(() -> service.recordSignupAgreements(user, true, true, "1.0", " "))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThat(user.isVerified()).isFalse();
         assertThat(agreements.count()).isZero();
     }
 

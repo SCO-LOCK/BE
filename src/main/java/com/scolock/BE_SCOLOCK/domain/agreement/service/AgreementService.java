@@ -28,9 +28,15 @@ public class AgreementService {
         }
 
         Instant agreedAt = Instant.now();
-        userAgreementRepository.saveAll(List.of(
+        List<UserAgreement> required = List.of(
                 new UserAgreement(user, AgreementType.TERMS_OF_SERVICE, termsVersion, agreedAt),
                 new UserAgreement(user, AgreementType.PRIVACY_CONSENT, privacyVersion, agreedAt)
-        ));
+        );
+        // 이전에 한쪽 약관만 기록한 회원도 기존 동의 시각을 보존한다.
+        userAgreementRepository.saveAll(required.stream()
+                .filter(agreement -> !userAgreementRepository.existsByUserIdAndAgreementTypeAndAgreementVersion(
+                        user.getId(), agreement.getAgreementType(), agreement.getAgreementVersion()))
+                .toList());
+        user.completeAgreement();
     }
 }
