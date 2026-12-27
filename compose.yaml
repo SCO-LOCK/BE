@@ -1,0 +1,15 @@
+name: scolock-dev
+
+services:
+  app:
+    image: ${APP_IMAGE:?Set APP_IMAGE to the ECR image URI with a tag}
+    env_file: .env.dev
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      PORT: "8081"
+    ports:
+      - "127.0.0.1:8081:8081"
+    restart: unless-stopped
+    stop_grace_period: 40s
+    logging:
+      driver: local

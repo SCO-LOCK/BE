@@ -1,8 +1,6 @@
-.gradle
-build
-.idea
-.git
-.github
-*.iml
-.env
-.env.*
+**
+!gradlew
+!gradle/wrapper/**
+!settings.gradle
+!build.gradle
+!src/main/**
