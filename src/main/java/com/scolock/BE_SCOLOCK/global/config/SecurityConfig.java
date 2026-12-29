@@ -1,6 +1,7 @@
 package com.scolock.BE_SCOLOCK.global.config;
 
 import com.scolock.BE_SCOLOCK.global.security.exception.SecurityExceptionHandler;
+import com.scolock.BE_SCOLOCK.global.security.oauth2.handler.OAuth2FailureHandler;
 import com.scolock.BE_SCOLOCK.global.security.oauth2.handler.OAuth2SuccessHandler;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
@@ -22,6 +23,7 @@ public class SecurityConfig {
     public SecurityFilterChain oauth2SecurityFilterChain(
             HttpSecurity http,
             OAuth2SuccessHandler successHandler,
+            OAuth2FailureHandler failureHandler,
             SecurityExceptionHandler securityExceptionHandler
     ) throws Exception {
         http.securityMatcher("/oauth2/**", "/login/**", "/auth/agreements")
@@ -41,6 +43,7 @@ public class SecurityConfig {
                 )
                 .oauth2Login(oauth2 -> oauth2
                         .successHandler(successHandler)
+                        .failureHandler(failureHandler)
                 );
 
         return http.build();

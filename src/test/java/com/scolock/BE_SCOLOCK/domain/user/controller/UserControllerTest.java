@@ -14,6 +14,7 @@ import com.scolock.BE_SCOLOCK.global.security.exception.SecurityExceptionHandler
 import com.scolock.BE_SCOLOCK.global.security.jwt.JwtProperties;
 import com.scolock.BE_SCOLOCK.global.security.jwt.JwtSessionValidator;
 import com.scolock.BE_SCOLOCK.global.security.jwt.JwtTokenProvider;
+import com.scolock.BE_SCOLOCK.global.security.oauth2.handler.OAuth2FailureHandler;
 import com.scolock.BE_SCOLOCK.global.security.oauth2.handler.OAuth2SuccessHandler;
 import java.time.Clock;
 import java.time.Duration;
@@ -62,6 +63,7 @@ class UserControllerTest {
 
     @MockitoBean AuthSessionService sessions;
     @MockitoBean OAuth2SuccessHandler successHandler;
+    @MockitoBean OAuth2FailureHandler failureHandler;
     @MockitoBean ClientRegistrationRepository clients;
 
     @Autowired JwtTokenProvider tokens;

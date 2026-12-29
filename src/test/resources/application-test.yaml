@@ -28,6 +28,8 @@ spring:
             client-secret: test-secret
 
 app:
+  frontend:
+    base-url: http://localhost:3000
   cors:
     allowed-origins: http://localhost:3000
   session-cookie:

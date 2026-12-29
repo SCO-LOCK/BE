@@ -4,7 +4,7 @@ spring:
       data-source-properties:
         connectionTimeZone: "+00:00"
         forceConnectionTimeZoneToSession: true
-    url: "jdbc:mysql://localhost:3306/${LOCAL_DB_NAME:scolock_db}?allowPublicKeyRetrieval=true&useSSL=false&characterEncoding=UTF-8"
+    url: "jdbc:mysql://localhost:3306/${LOCAL_DB_NAME:scolock_dev}?allowPublicKeyRetrieval=true&useSSL=false&characterEncoding=UTF-8"
   flyway:
     locations: classpath:db/migration,classpath:db/local
   jpa:
@@ -20,4 +20,5 @@ app:
     secure: false
   refresh-cookie:
     secure: false
-
+  frontend:
+    base-url: ${FRONTEND_BASE_URL:http://localhost:5173}

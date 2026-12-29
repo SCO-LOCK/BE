@@ -1,4 +1,4 @@
-package com.scolock.BE_SCOLOCK.domain.auth.controller;
+package com.scolock.BE_SCOLOCK.domain.agreement.controller;
 
 import com.scolock.BE_SCOLOCK.domain.auth.dto.PendingSignup;
 import com.scolock.BE_SCOLOCK.domain.auth.dto.TokenPair;
@@ -22,8 +22,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
-import org.springframework.security.web.csrf.CsrfToken;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -40,21 +38,9 @@ public class AgreementController {
     private final TokenService tokenService;
     private final RefreshTokenCookieProvider refreshTokenCookieProvider;
 
-    @Operation(summary = "가입 시 동의할 약관 버전과 CSRF 토큰 조회")
-    @GetMapping
-    public ApiResponse<AgreementInfo> get(
-            HttpServletRequest request,
-            @Parameter(hidden = true) OAuth2AuthenticationToken authentication,
-            @Parameter(hidden = true) CsrfToken csrf
-    ) {
-        PendingSignup pending = currentSignup(request, authentication);
-        return ApiResponse.onSuccess(new AgreementInfo(pending.termsVersion(), pending.privacyVersion(),
-                csrf.getHeaderName(), csrf.getToken()));
-    }
-
     @Operation(
             summary = "필수 약관 동의 저장 및 회원가입 완료",
-            description = "GET /auth/agreements와 동일한 가입 세션에서 응답의 csrfHeader 이름으로 csrfToken을 전송합니다. "
+            description = "Google 인증 후 가입 세션을 유지하고 GET /auth/csrf 응답의 data.headerName 헤더에 data.token을 담아 전송합니다. "
                     + "두 항목 모두 동의하면 약관별 버전과 동의 시각을 저장하고 로그인 토큰을 발급합니다."
     )
     @PostMapping
@@ -102,9 +88,6 @@ public class AgreementController {
             throw new GeneralException(ErrorStatus.SIGNUP_SESSION_EXPIRED);
         }
         return pending;
-    }
-
-    public record AgreementInfo(String termsVersion, String privacyVersion, String csrfHeader, String csrfToken) {
     }
 
     public record AgreementRequest(

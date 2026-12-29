@@ -30,6 +30,7 @@
 | `DB_USERNAME`, `DB_PASSWORD`               | MySQL 접속 계정과 비밀번호                                                              |
 | `LOCAL_DB_NAME`                            | 로컬 MySQL 데이터베이스 이름. 기본값은 `scolock_dev`이며 주소는 `localhost:3306`입니다. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth 2.0 웹 클라이언트 정보                                                     |
+| `FRONTEND_BASE_URL` | 로그인 후 돌아갈 프론트엔드 주소 한 개. 로컬 기본값은 `http://localhost:5173`이며 `http://localhost:3000`으로 변경할 수 있습니다. |
 | `JWT_SECRET`                               | Base64로 인코딩한 서명 키. 디코딩한 키는 최소 32바이트여야 합니다.                      |
 | `OPENAI_API_KEY`                           | Spring AI 초기화 및 분석에 사용하는 키                                                  |
 
@@ -37,43 +38,61 @@ Google OAuth 클라이언트에 로컬 리디렉션 URI `http://localhost:8081/l
 
 ### 데이터베이스 준비
 
-**기존 V1 또는 V7이 적용된 DB는 그대로 보존하세요.** 이번 변경으로 파일 체크섬이 달라져 기존 이력으로 실행하면 Flyway 검증에 실패할 수 있습니다. 새 스키마로 로컬 개발을 시작할 때는 빈 DB를
-만들고 `LOCAL_DB_NAME`으로 선택합니다.
+`develop`의 V1을 적용한 DB는 기존 이력을 유지한 채 다음 버전부터 적용할 수 있습니다. **V8 적용 전에 기존 게스트 정보와 프로젝트 소유 관계를 백업하세요.** V8은 프로젝트와 하위 데이터를
+유지하지만 게스트 계정과 연결 정보는 삭제합니다.
+기존 프로젝트의 `owner_id`는 `NULL`로 남아 회원 계정에서 조회할 수 없습니다. 이관이 필요하면 V8 실행 전에 소유 관계를 별도로 보존하세요.
+
+이 브랜치에서 이전에 수정한 V1이나 변경 전 V7을 적용한 로컬 DB는 체크섬이 다를 수 있습니다. 해당 DB를 보존하고 빈 DB로 시작하려면 다음과 같이 설정합니다.
 
 ```sql
 CREATE DATABASE scolock_member_local CHARACTER SET utf8mb4;
 ```
 
-| 환경               | 실행 명령                                                              |
-|--------------------|------------------------------------------------------------------------|
-| Windows PowerShell | `$env:LOCAL_DB_NAME = "scolock_local"` 설정 후 `.\gradlew.bat bootRun` |
-| macOS / Linux      | `LOCAL_DB_NAME=scolock_local ./gradlew bootRun`                        |
+| 환경               | 실행 명령                                                                     |
+|--------------------|-------------------------------------------------------------------------------|
+| Windows PowerShell | `$env:LOCAL_DB_NAME = "scolock_member_local"` 설정 후 `.\gradlew.bat bootRun` |
+| macOS / Linux      | `LOCAL_DB_NAME=scolock_member_local ./gradlew bootRun`                        |
 
 기존 데이터를 이전하려면 적용 이력과 실제 스키마를 확인하고 별도 이관 절차를 준비합니다. 체크섬만 갱신해도 테이블 구조와 데이터는 바뀌지 않습니다. 이전 소유자 ID와 회원 ID가 같다는 이유로 프로젝트를 연결하지
 않습니다.
 
-`halfthon` 프로필은 `SPRING_PROFILES_ACTIVE=halfthon`, `DB_URL`과 공통 인증 환경 변수를 사용합니다. 허용할 프론트엔드 주소는
-`--app.cors.allowed-origins=https://example.com`처럼 실행 인자로 지정합니다. 기본 포트는 `8081`이며 `PORT`로 변경할 수 있습니다. 이 프로필은 Flyway를 사용하지
-않으므로 Spring Session 테이블을 포함한 스키마를 미리 확인합니다.
+`halfthon` 프로필은 `SPRING_PROFILES_ACTIVE=halfthon`, `DB_URL`, `FRONTEND_BASE_URL`과 공통 인증 환경 변수를 사용합니다.
+기본 포트는 `8081`이며 `PORT`로 변경할 수 있습니다. 이 프로필은 Flyway를 사용하지 않으므로 Spring Session 테이블을 포함한 스키마를 미리 확인합니다.
 
 ## Google 로그인과 회원 인증
 
-1. 브라우저에서 [Google 로그인](http://localhost:8081/oauth2/authorization/google)을 시작합니다. 회원은 `provider`와 Google의 `sub`로 식별하며,
-   이메일 주소만으로 계정을 연결하지 않습니다.
-2. 신규 가입은 Google 이메일 인증이 완료된 계정만 가능합니다. `GET /auth/agreements`에서 동의할 약관 버전과 `csrfHeader`, `csrfToken`을 확인합니다. 동의하면 같은
-   세션에서 해당 CSRF 헤더와 JSON 본문 `{"termsAgreed":true,"privacyAgreed":true}`을 담아 `POST /auth/agreements`를 호출합니다.
-3. 가입 완료 또는 기존 회원 로그인 시 응답의 `data.accessToken`과 HttpOnly 쿠키 `refreshToken`을 발급합니다. 회원 API에는
-   `Authorization: Bearer <accessToken>` 헤더를 보냅니다.
+브라우저에서 [Google 로그인](http://localhost:8081/oauth2/authorization/google)으로 이동합니다.
+Google 인증 결과는 백엔드의 `/login/oauth2/code/google`에서 받습니다. 회원은 `provider`와 Google의 `sub`로 식별하며 이메일만으로 계정을 연결하지 않습니다.
 
-| 요청                 | 동작                                                                                          |
-|----------------------|-----------------------------------------------------------------------------------------------|
-| `GET /me`            | 현재 로그인한 회원의 내부 ID를 `data`에 반환합니다.                                           |
-| `GET /auth/csrf`     | 재발급과 로그아웃에 사용할 `data.headerName`, `data.token`을 반환합니다.                      |
-| `POST /auth/refresh` | 새 액세스 토큰을 반환하고 리프레시 토큰 쿠키를 교체합니다.                                    |
-| `POST /auth/logout`  | 현재 로그인 세션을 폐기하고 리프레시 토큰 쿠키를 삭제합니다. 다른 기기의 로그인은 유지됩니다. |
+### 프론트엔드에서 처리할 경로
 
-재발급과 로그아웃 요청에는 같은 브라우저의 쿠키와 `GET /auth/csrf`에서 받은 헤더를 함께 보냅니다. 기본 액세스 토큰 유효기간은 30분이며, 재발급해도 최초 로그인 시점부터 14일인 세션 만료 시각은
-유지됩니다.
+백엔드는 로그인 결과에 따라 아래 세 경로 중 하나로 리디렉션합니다. 프론트엔드에서 각 페이지를 구현합니다.
+`FRONTEND_BASE_URL`에는 경로, 쿼리, 프래그먼트 없이 주소 하나를 지정합니다. 리디렉션 URL에는 토큰을 포함하지 않습니다.
+
+| 로그인 결과 | 프론트엔드 경로 | 페이지에서 할 일 |
+|---|---|---|
+| 신규 회원 또는 필수 동의 미완료 | `/signup/agreements` | 약관을 표시하고 사용자가 동의하면 `GET /auth/csrf` 후 `POST /auth/agreements`를 호출합니다. |
+| 기존 회원 | `/auth/callback` | 백엔드가 발급한 HttpOnly 쿠키 `refreshToken`으로 `GET /auth/csrf` 후 `POST /auth/refresh`를 한 번 호출합니다. |
+| Google 인증 취소·실패 또는 신규 가입 이메일 미인증 | `/login/error` | 로그인 실패를 알리고 다시 로그인할 수 있도록 안내합니다. |
+
+### 가입과 토큰 발급
+
+- 신규 가입은 Google 이메일 인증이 완료된 계정만 가능합니다. 가입 대기 정보는 10분간 유효합니다. 가입 페이지에서는 자동 토큰 재발급을 건너뛰고 가입 세션을 유지합니다.
+- 약관 본문은 프론트엔드가 제공합니다. 게시한 약관의 버전을 서버의 `TERMS_VERSION`, `PRIVACY_VERSION`과 일치시킵니다. 두 버전의 기본값은 각각 `1.0`입니다.
+- 약관 동의, 재발급, 로그아웃 전에 같은 브라우저에서 `GET /auth/csrf`를 호출합니다. 응답의 `data.headerName`을 헤더 이름으로, `data.token`을 헤더 값으로 사용합니다.
+  프론트엔드와 백엔드의 출처가 다르면 CSRF 조회와 POST 요청 모두에 `credentials: "include"`를 설정합니다. 가입이 완료되면 임시 세션이 끝나므로 다음 요청에는 새 CSRF 토큰이 필요합니다.
+- 로컬 CORS는 `http://localhost:5173`과 `http://localhost:3000`을 허용합니다. `halfthon`은 기본적으로 `FRONTEND_BASE_URL`을 허용합니다. 배포 시에는 HTTPS와 현재 쿠키의 `SameSite=Lax` 정책에 맞는 동일 사이트 구성을 사용합니다.
+
+| 백엔드 요청 | 동작 |
+|---|---|
+| `GET /auth/csrf` | CSRF 헤더 이름과 토큰을 반환합니다. |
+| `POST /auth/agreements` | JSON 본문 `{"termsAgreed":true,"privacyAgreed":true}`를 받습니다. 두 항목에 모두 동의하면 약관별 버전과 동의 시각을 기록하고 `users.verified`를 설정합니다. 가입 완료 후 액세스 토큰과 리프레시 쿠키를 발급합니다. |
+| `POST /auth/refresh` | 본문 없이 호출합니다. 새 액세스 토큰을 반환하고 리프레시 쿠키를 교체합니다. |
+| `GET /me` | 현재 로그인한 회원의 내부 ID를 `data`에 반환합니다. |
+| `POST /auth/logout` | 현재 로그인 세션을 폐기하고 리프레시 쿠키를 삭제합니다. 다른 기기의 로그인은 유지됩니다. |
+
+가입과 재발급 성공 응답의 `data.accessToken`을 메모리에 보관하고 회원 API에 `Authorization: Bearer <accessToken>` 헤더를 보냅니다.
+액세스 토큰의 기본 유효기간은 30분이며, 재발급해도 최초 로그인 시점부터 14일인 세션 만료 시각은 유지됩니다.
 
 프로젝트는 로그인한 회원의 `users.id`를 `projects.owner_id`에 저장합니다. 요청 사항, 제작 기준, 분석 결과도 연결된 프로젝트의 소유자만 조회하거나 변경할 수 있습니다. 인증이 유효하지
 않으면 `401`, 타인 소유 또는 소유자 미지정 프로젝트를 직접 조회하면 `404`를 반환합니다.
@@ -82,14 +101,15 @@ CREATE DATABASE scolock_member_local CHARACTER SET utf8mb4;
 
 `local`에서는 Flyway가 `src/main/resources/db/migration`의 버전별 SQL을 적용하고 Hibernate가 `ddl-auto=validate`로 매핑을 검증합니다.
 
-| 버전  | 내용                                                                                                         |
-|-------|--------------------------------------------------------------------------------------------------------------|
-| V1    | 프로젝트와 하위 테이블을 생성합니다. `projects.owner_id`와 `idx_projects_owner_created` 인덱스를 정의합니다. |
-| V2    | OAuth2 로그인과 CSRF에 사용하는 Spring Session 테이블을 생성합니다.                                          |
-| V3    | 소셜 계정 정보를 저장하는 `users` 테이블을 생성합니다.                                                       |
-| V4~V5 | 회원별 약관 동의 이력과 필수 동의 완료 여부인 `users.verified`를 관리합니다.                                 |
-| V6    | 기기별 로그인 상태와 리프레시 토큰 해시를 저장하는 `auth_sessions`를 생성합니다.                             |
-| V7    | `projects.owner_id`에서 `users.id`를 참조하는 외래 키 `fk_projects_owner`를 추가합니다.                      |
+| 버전  | 내용                                                                                            |
+|-------|-------------------------------------------------------------------------------------------------|
+| V1    | 초기 프로젝트 및 게스트 소유 구조를 생성합니다.                                                 |
+| V2    | OAuth2 로그인과 CSRF에 사용하는 Spring Session 테이블을 생성합니다.                             |
+| V3    | 소셜 계정 정보를 저장하는 `users` 테이블을 생성합니다.                                          |
+| V4~V5 | 회원별 약관 동의 이력과 필수 동의 완료 여부인 `users.verified`를 관리합니다.                    |
+| V6    | 기기별 로그인 상태와 리프레시 토큰 해시를 저장하는 `auth_sessions`를 생성합니다.                |
+| V7    | `projects.owner_id`와 회원별 조회 인덱스를 추가하고 `users.id`를 참조하는 외래 키를 설정합니다. |
+| V8    | 프로젝트와 하위 데이터를 유지하면서 기존 게스트 소유 컬럼과 게스트 테이블을 제거합니다.         |
 
 적용 이력은 `flyway_schema_history`에서 확인합니다. 이후 배포된 스키마를 변경할
 때는 [Flyway 버전별 마이그레이션](https://documentation.red-gate.com/flyway/flyway-concepts/migrations/versioned-migrations) 원칙에 따라

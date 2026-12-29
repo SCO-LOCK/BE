@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
@@ -72,30 +73,40 @@ class SignupVerificationTests {
         var response = new MockHttpServletResponse();
         handler.onAuthenticationSuccess(request, response, google("unverified", emailVerified));
 
-        assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(response.getRedirectedUrl()).isEqualTo("http://localhost:3000/login/error");
+        assertThat(response.getCookie("refreshToken")).isNull();
         assertThat(request.getSession(false)).isNull();
         assertThat(users.findByProviderAndProviderId(SocialProvider.GOOGLE, "unverified")).isEmpty();
     }
 
     @Test
-    void verifiedEmailAloneDoesNotCreateUserOrGrantConsent() throws Exception {
+    void failedGoogleCallbackRedirectsToLoginError() throws Exception {
+        mvc.perform(get("/login/oauth2/code/google")
+                        .param("error", "access_denied").param("state", "expired"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("http://localhost:3000/login/error"));
+    }
+
+    @Test
+    void signupPreservesPendingSessionUntilBothAgreementsAreAccepted() throws Exception {
         var google = google("new-user", true);
         var request = new MockHttpServletRequest();
         var response = new MockHttpServletResponse();
         handler.onAuthenticationSuccess(request, response, google);
-        assertThat(response.getRedirectedUrl()).isEqualTo("/auth/agreements");
+        assertThat(response.getRedirectedUrl()).isEqualTo("http://localhost:3000/signup/agreements");
+        assertThat(response.getCookie("refreshToken")).isNull();
         assertThat(users.findByProviderAndProviderId(SocialProvider.GOOGLE, "new-user")).isEmpty();
 
         var pending = (PendingSignup) request.getSession().getAttribute("pendingSignup");
         assertThat(pending.socialUserInfo().emailVerified()).isTrue();
         var cookie = signupCookie(sessions, google, pending);
-        var body = mvc.perform(get("/auth/agreements").cookie(cookie))
+        assertThat(pending.termsVersion()).isEqualTo("1.0");
+        assertThat(pending.privacyVersion()).isEqualTo("2.0");
+        var body = mvc.perform(get("/auth/csrf").cookie(cookie))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.termsVersion").value("1.0"))
-                .andExpect(jsonPath("$.data.privacyVersion").value("2.0"))
                 .andReturn().getResponse().getContentAsString();
-        String header = JsonPath.read(body, "$.data.csrfHeader");
-        String csrf = JsonPath.read(body, "$.data.csrfToken");
+        String header = JsonPath.read(body, "$.data.headerName");
+        String csrf = JsonPath.read(body, "$.data.token");
         String agree = """
                 {"termsAgreed": true, "privacyAgreed": true}
                 """;
@@ -111,9 +122,13 @@ class SignupVerificationTests {
                 .andExpect(jsonPath("$.code").value("AUTH400_1"));
         assertThat(users.findByProviderAndProviderId(SocialProvider.GOOGLE, "new-user")).isEmpty();
 
-        mvc.perform(post("/auth/agreements").cookie(cookie).header(header, csrf)
+        var signup = mvc.perform(post("/auth/agreements").cookie(cookie).header(header, csrf)
                         .contentType(MediaType.APPLICATION_JSON).content(agree))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.data.tokenType").value("Bearer"))
+                .andReturn().getResponse();
+        assertThat(signup.getCookie("refreshToken")).isNotNull();
         var member = users.findByProviderAndProviderId(SocialProvider.GOOGLE, "new-user").orElseThrow();
         assertThat(member.isVerified()).isTrue();
         assertThat(member.getLastLoginAt()).isNotNull();
@@ -121,13 +136,48 @@ class SignupVerificationTests {
                 member.getId(), AgreementType.TERMS_OF_SERVICE, "1.0")).isTrue();
         assertThat(agreements.existsByUserIdAndAgreementTypeAndAgreementVersion(
                 member.getId(), AgreementType.PRIVACY_CONSENT, "2.0")).isTrue();
-        mvc.perform(get("/auth/agreements").cookie(cookie))
-                .andExpect(status().isUnauthorized());
+        String sessionId = new String(Base64.getDecoder().decode(cookie.getValue()), StandardCharsets.UTF_8);
+        assertThat(sessions.findById(sessionId)).isNull();
+    }
 
-        var nextLogin = new MockHttpServletResponse();
-        handler.onAuthenticationSuccess(new MockHttpServletRequest(), nextLogin, google);
-        assertThat(nextLogin.getStatus()).isEqualTo(200);
-        String accessToken = JsonPath.read(nextLogin.getContentAsString(), "$.data.accessToken");
+    @Test
+    void existingMemberReceivesOnlyRefreshCookieAndCompletesLoginFromCallback() throws Exception {
+        var member = User.builder().provider(SocialProvider.GOOGLE).providerId("returning").build();
+        member.completeAgreement();
+        users.save(member);
+
+        var request = new MockHttpServletRequest();
+        request.getSession(true);
+        var response = new MockHttpServletResponse();
+        handler.onAuthenticationSuccess(request, response, google("returning", true));
+
+        assertThat(response.getRedirectedUrl()).isEqualTo("http://localhost:3000/auth/callback");
+        assertThat(response.getContentAsString()).isEmpty();
+        assertThat(response.getHeader("Cache-Control")).isEqualTo("no-store");
+        assertThat(request.getSession(false)).isNull();
+        Cookie refresh = response.getCookie("refreshToken");
+        assertThat(refresh).isNotNull();
+        assertThat(refresh.isHttpOnly()).isTrue();
+        assertThat(refresh.getPath()).isEqualTo("/auth");
+
+        var csrfResponse = mvc.perform(get("/auth/csrf").cookie(refresh))
+                .andExpect(status().isOk())
+                .andReturn().getResponse();
+        Cookie session = csrfResponse.getCookie("SCOLOCK_SESSION");
+        assertThat(session).isNotNull();
+        String header = JsonPath.read(csrfResponse.getContentAsString(), "$.data.headerName");
+        String csrf = JsonPath.read(csrfResponse.getContentAsString(), "$.data.token");
+
+        mvc.perform(post("/auth/refresh").cookie(session, refresh))
+                .andExpect(status().isForbidden());
+        var tokens = mvc.perform(post("/auth/refresh").cookie(session, refresh).header(header, csrf))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.tokenType").value("Bearer"))
+                .andReturn().getResponse();
+        Cookie rotated = tokens.getCookie("refreshToken");
+        assertThat(rotated).isNotNull();
+        assertThat(rotated.getValue()).isNotEqualTo(refresh.getValue());
+        String accessToken = JsonPath.read(tokens.getContentAsString(), "$.data.accessToken");
         assertThat(accessToken).isNotBlank();
         mvc.perform(get("/me").header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isOk())
