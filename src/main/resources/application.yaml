@@ -55,6 +55,9 @@ app:
     audience: scolock-api
     access-token-expiration: 30m
     refresh-token-expiration: 14d
+  session-cookie:
+    secure: true
+    same-site: Lax
   refresh-cookie:
     secure: true
     same-site: Lax

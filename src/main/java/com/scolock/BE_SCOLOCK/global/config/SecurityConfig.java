@@ -101,8 +101,6 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/health", "/terms", "/privacy")
                         .permitAll()
 
-                        .requestMatchers("/guest").denyAll()
-
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(exception -> exception

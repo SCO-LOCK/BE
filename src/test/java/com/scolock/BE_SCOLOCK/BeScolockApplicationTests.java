@@ -25,7 +25,7 @@ class BeScolockApplicationTests {
 		assertThat(entityManagerFactory.isOpen()).isTrue();
 		try (Connection connection = dataSource.getConnection()) {
 			assertThat(connection.isValid(2)).isTrue();
-			assertThat(connection.getMetaData().getURL()).startsWith("jdbc:h2:mem:scolock-test");
+			assertThat(connection.getMetaData().getDatabaseProductName()).isEqualTo("MySQL");
 		}
 	}
 

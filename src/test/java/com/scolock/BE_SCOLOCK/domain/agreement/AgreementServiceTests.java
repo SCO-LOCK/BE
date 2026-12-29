@@ -27,7 +27,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:agreements")
+@SpringBootTest
 @ActiveProfiles("test")
 @Transactional
 class AgreementServiceTests {

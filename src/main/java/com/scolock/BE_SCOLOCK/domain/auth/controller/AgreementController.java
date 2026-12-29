@@ -37,8 +37,8 @@ public class AgreementController {
     private final RefreshTokenCookieProvider refreshTokenCookieProvider;
 
     @GetMapping
-    public ApiResponse<AgreementInfo> get(HttpServletRequest request, OAuth2AuthenticationToken authentication,
-                                          CsrfToken csrf) {
+    public ApiResponse<AgreementInfo> get(HttpServletRequest request, OAuth2AuthenticationToken authentication, CsrfToken csrf)
+    {
         PendingSignup pending = currentSignup(request, authentication);
         return ApiResponse.onSuccess(new AgreementInfo(pending.termsVersion(), pending.privacyVersion(),
                 csrf.getHeaderName(), csrf.getToken()));

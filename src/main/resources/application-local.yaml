@@ -14,9 +14,10 @@ spring:
     timeout: 7d
 
 app:
-  guest:
-    cookie-secure: false
-    cookie-same-site: Lax
+  cors:
     allowed-origins: http://localhost:3000,http://localhost:5173
+  session-cookie:
+    secure: false
   refresh-cookie:
     secure: false
+

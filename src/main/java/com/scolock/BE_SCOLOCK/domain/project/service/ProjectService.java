@@ -7,14 +7,14 @@ import com.scolock.BE_SCOLOCK.domain.criteria.service.CriteriaFileService;
 import com.scolock.BE_SCOLOCK.domain.criteria.service.CriteriaFileValidator;
 import com.scolock.BE_SCOLOCK.domain.criteria.service.CriteriaFileValidator.ValidatedFile;
 import com.scolock.BE_SCOLOCK.domain.criteria.service.CriteriaVersionService;
-import com.scolock.BE_SCOLOCK.domain.guest.entity.GuestUser;
-import com.scolock.BE_SCOLOCK.domain.guest.repository.GuestUserRepository;
 import com.scolock.BE_SCOLOCK.domain.project.dto.CreateProjectRequest;
 import com.scolock.BE_SCOLOCK.domain.project.dto.CreateProjectResponse;
 import com.scolock.BE_SCOLOCK.domain.project.dto.ProjectDetailResponse;
 import com.scolock.BE_SCOLOCK.domain.project.dto.ProjectList;
 import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
 import com.scolock.BE_SCOLOCK.domain.project.repository.ProjectRepository;
+import com.scolock.BE_SCOLOCK.domain.user.entity.User;
+import com.scolock.BE_SCOLOCK.domain.user.repository.UserRepository;
 import com.scolock.BE_SCOLOCK.global.apiPayload.code.status.ErrorStatus;
 import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
 import com.scolock.BE_SCOLOCK.global.exception.GeneralException;
@@ -30,28 +30,22 @@ import org.springframework.util.StringUtils;
 public class ProjectService {
 
     private final ProjectRepository projectRepository;
-    private final GuestUserRepository guestUserRepository;
+    private final UserRepository userRepository;
     private final CriteriaVersionRepository criteriaVersionRepository;
     private final CriteriaFileValidator criteriaFileValidator;
     private final CriteriaFileService criteriaFileService;
     private final CriteriaVersionService criteriaVersionService;
 
-    public Project getProjectById(Long projectId) {
-        return projectRepository.findById(projectId)
+    public Project getOwnedProject(Long projectId, Long userId) {
+        if (userId == null) {
+            throw new GeneralException(ErrorStatus.UNAUTHORIZED);
+        }
+        return projectRepository.findByIdAndOwnerId(projectId, userId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.PROJECT_NOT_FOUND));
     }
 
-    public Project getOwnedProject(Long projectId, Long guestUserId) {
-        Project project = getProjectById(projectId);
-        GuestUser guestOwner = project.getGuestOwner();
-        if (guestOwner == null || !guestOwner.getId().equals(guestUserId)) {
-            throw new GeneralException(ErrorStatus.FORBIDDEN);
-        }
-        return project;
-    }
-
-    public ProjectDetailResponse getProjectDetail(Long projectId, Long guestUserId) {
-        Project project = getOwnedProject(projectId, guestUserId);
+    public ProjectDetailResponse getProjectDetail(Long projectId, Long userId) {
+        Project project = getOwnedProject(projectId, userId);
         CriteriaVersion version = criteriaVersionService.getLatestCriteriaVersionByProjectId(projectId);
         if (version.getStatus() != CriteriaVersionStatus.CONFIRMED) {
             throw new GeneralException(ErrorStatus.CRITERIA_VERSION_NOT_CONFIRMED);
@@ -60,7 +54,7 @@ public class ProjectService {
     }
 
     @Transactional
-    public CreateProjectResponse create(Long guestUserId, CreateProjectRequest input) {
+    public CreateProjectResponse create(Long userId, CreateProjectRequest input) {
         boolean hasText = StringUtils.hasText(input.criteriaText());
         boolean hasFile = input.file() != null && !input.file().isEmpty();
 
@@ -69,13 +63,14 @@ public class ProjectService {
             throw new GeneralException(ErrorStatus.BAD_REQUEST);
         }
 
-        GuestUser guestOwner = guestUserRepository.findById(guestUserId)
+        User owner = userRepository.findById(userId)
+                .filter(User::isVerified)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.UNAUTHORIZED));
 
         List<ValidatedFile> files = criteriaFileValidator.validate(input.file());
 
         Project project = projectRepository.save(Project.builder()
-                .guestOwner(guestOwner)
+                .owner(owner)
                 .name(input.name().strip())
                 .clientName(input.clientName() == null ? null : input.clientName().strip())
                 .build());
@@ -96,9 +91,9 @@ public class ProjectService {
     }
 
     // 내 프로젝트 목록 조회 (현재 AI 제작 기준 분석이 완료된 프로젝트만 조회 가능합니다.)
-    public List<ProjectList> getMyProjects(Long guestUserId) {
+    public List<ProjectList> getMyProjects(Long userId) {
         return projectRepository
-                .findLatestCriteriaVersionsByOwnerAndExtractionStatus(guestUserId, AiRunStatus.COMPLETED)
+                .findLatestCriteriaVersionsByOwnerAndExtractionStatus(userId, AiRunStatus.COMPLETED)
                 .stream()
                 .map(version -> ProjectList.from(version.getProject(), version.getStatus()))
                 .toList();

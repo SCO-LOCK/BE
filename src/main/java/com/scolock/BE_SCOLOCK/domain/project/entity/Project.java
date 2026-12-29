@@ -1,6 +1,6 @@
 package com.scolock.BE_SCOLOCK.domain.project.entity;
 
-import com.scolock.BE_SCOLOCK.domain.guest.entity.GuestUser;
+import com.scolock.BE_SCOLOCK.domain.user.entity.User;
 import com.scolock.BE_SCOLOCK.global.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -21,7 +21,7 @@ import lombok.NoArgsConstructor;
 @Getter
 @Entity
 @Table(name = "projects", indexes = {
-        @Index(name = "idx_projects_guest_owner_created", columnList = "guest_owner_id, created_at")
+        @Index(name = "idx_projects_owner_created", columnList = "owner_id, created_at")
 })
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Project extends BaseEntity {
@@ -31,8 +31,8 @@ public class Project extends BaseEntity {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "guest_owner_id")
-    private GuestUser guestOwner;
+    @JoinColumn(name = "owner_id", updatable = false)
+    private User owner;
 
     @Column(name = "name", nullable = false, length = 30)
     private String name;
@@ -42,11 +42,11 @@ public class Project extends BaseEntity {
 
     @Builder
     public Project(
-            GuestUser guestOwner,
+            User owner,
             String name,
             String clientName
     ) {
-        this.guestOwner = Objects.requireNonNull(guestOwner, "guestOwner");
+        this.owner = Objects.requireNonNull(owner, "owner");
         this.name = name;
         this.clientName = clientName;
     }

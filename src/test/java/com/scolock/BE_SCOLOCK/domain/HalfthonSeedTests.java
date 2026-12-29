@@ -10,16 +10,12 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
 
-@SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:h2:mem:halfthon-seed;MODE=MySQL;DB_CLOSE_ON_EXIT=FALSE",
-        "spring.sql.init.mode=always",
-        "spring.sql.init.data-locations=classpath:db/local/R__halfthon_seed.sql",
-        "spring.sql.init.encoding=UTF-8",
-        "spring.jpa.defer-datasource-initialization=true"
-})
+@SpringBootTest
 @ActiveProfiles("test")
-class HalfthonSeedTests {
+@Transactional
+class HalfthonSeedTests extends MemberApiTestSupport {
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -27,10 +23,32 @@ class HalfthonSeedTests {
     @Autowired
     private DataSource dataSource;
 
+    private void applySeed() {
+        var populator = new ResourceDatabasePopulator(new ClassPathResource("db/local/R__halfthon_seed.sql"));
+        populator.setSqlScriptEncoding("UTF-8");
+        populator.execute(dataSource);
+    }
+
+    @Test
+    void sampleProjectIsNotAutomaticallyAssignedToAnExistingAccount() {
+        createMembers();
+        applySeed();
+
+        assertThat(jdbc.queryForObject("SELECT owner_id FROM projects WHERE id = 1", Long.class)).isNull();
+    }
+
     @Test
     void initializesLinkedFixturesAndPreservesDataOnRestart() {
-        assertThat(jdbc.queryForObject("SELECT guest_owner_id FROM projects WHERE id = 1", Long.class))
-                .isEqualTo(1L);
+        createMembers();
+        // 기존 회원의 프로젝트에 샘플을 적용해도 소유자가 바뀌지 않아야 한다.
+        jdbc.update("""
+                INSERT INTO projects (id, owner_id, name, created_at, updated_at)
+                VALUES (1, 2, '회원 프로젝트', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                """);
+        applySeed();
+
+        assertThat(jdbc.queryForObject("SELECT owner_id FROM projects WHERE id = 1", Long.class))
+                .isEqualTo(2L);
         assertThat(
                 jdbc.queryForObject("SELECT source_text FROM criteria_versions WHERE project_id = 1 AND version_no = 1",
                         String.class))
@@ -39,17 +57,15 @@ class HalfthonSeedTests {
                         "[카메라 / 연출]", "[레퍼런스]", "[원고]", "현재 확정된 원고 사용");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM client_requests WHERE project_id = 1", Integer.class))
                 .isEqualTo(8);
-        assertThat(jdbc.queryForList("SELECT request_text FROM client_requests WHERE id IN (2, 3)", String.class))
+        assertThat(jdbc.queryForList("SELECT request_text FROM client_requests WHERE id IN (2, 3) ORDER BY id", String.class))
                 .containsExactly("전체적으로 조금 더 트렌디하게 해주세요.", "전체적으로 조금 더 트렌디하게 해주세요.");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM request_analysis_runs", Integer.class)).isZero();
 
         jdbc.update("UPDATE projects SET name = '테스트 중 수정한 프로젝트 이름' WHERE id = 1");
-        var populator = new ResourceDatabasePopulator(new ClassPathResource("db/local/R__halfthon_seed.sql"));
-        populator.setSqlScriptEncoding("UTF-8");
-        populator.execute(dataSource);
+        applySeed();
 
-        //assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM users", Integer.class)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM guest_users", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT owner_id FROM projects WHERE id = 1", Long.class)).isEqualTo(2L);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM users", Integer.class)).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM projects", Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM criteria_versions", Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM client_requests", Integer.class)).isEqualTo(8);

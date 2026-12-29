@@ -1,20 +1,12 @@
-CREATE TABLE guest_users (
-    id BIGINT NOT NULL AUTO_INCREMENT,
-    created_at DATETIME(6) NOT NULL,
-    updated_at DATETIME(6) NOT NULL,
-    PRIMARY KEY (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
 CREATE TABLE projects (
     id BIGINT NOT NULL AUTO_INCREMENT,
-    guest_owner_id BIGINT,
+    owner_id BIGINT NULL,
     name VARCHAR(30) NOT NULL,
     client_name VARCHAR(30),
     created_at DATETIME(6) NOT NULL,
     updated_at DATETIME(6) NOT NULL,
     PRIMARY KEY (id),
-    INDEX idx_projects_guest_owner_created (guest_owner_id, created_at),
-    CONSTRAINT fk_projects_guest_owner FOREIGN KEY (guest_owner_id) REFERENCES guest_users (id)
+    INDEX idx_projects_owner_created (owner_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE criteria_versions (
