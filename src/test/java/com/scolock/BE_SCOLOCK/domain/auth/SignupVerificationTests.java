@@ -1,0 +1,176 @@
+package com.scolock.BE_SCOLOCK.domain.auth;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import com.scolock.BE_SCOLOCK.domain.agreement.entity.UserAgreement;
+import com.scolock.BE_SCOLOCK.domain.agreement.enums.AgreementType;
+import com.scolock.BE_SCOLOCK.domain.agreement.repository.UserAgreementRepository;
+import com.scolock.BE_SCOLOCK.domain.auth.dto.PendingSignup;
+import com.scolock.BE_SCOLOCK.domain.auth.service.AuthService;
+import com.scolock.BE_SCOLOCK.domain.user.entity.User;
+import com.scolock.BE_SCOLOCK.domain.user.enums.SocialProvider;
+import com.scolock.BE_SCOLOCK.domain.user.repository.UserRepository;
+import com.scolock.BE_SCOLOCK.global.apiPayload.code.status.ErrorStatus;
+import com.scolock.BE_SCOLOCK.global.exception.GeneralException;
+import com.scolock.BE_SCOLOCK.global.security.oauth2.handler.OAuth2SuccessHandler;
+import com.scolock.BE_SCOLOCK.global.security.oauth2.mapper.GoogleUserInfoMapper;
+import jakarta.servlet.http.Cookie;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextImpl;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.session.Session;
+import org.springframework.session.SessionRepository;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:tc:mysql:8.4.0:///signup",
+        "app.agreements.terms-version=1.0",
+        "app.agreements.privacy-version=2.0"
+})
+@ActiveProfiles("test")
+@AutoConfigureMockMvc
+class SignupVerificationTests {
+
+    @Autowired private OAuth2SuccessHandler handler;
+    @Autowired private AuthService auth;
+    @Autowired private Clock clock;
+    @Autowired private UserRepository users;
+    @Autowired private UserAgreementRepository agreements;
+    @Autowired private MockMvc mvc;
+    @Autowired private SessionRepository<?> sessions;
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(booleans = false)
+    void missingOrFalseEmailVerificationRejectsNewAccount(Boolean emailVerified) throws Exception {
+        var request = new MockHttpServletRequest();
+        var response = new MockHttpServletResponse();
+        handler.onAuthenticationSuccess(request, response, google("unverified", emailVerified));
+
+        assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(request.getSession(false)).isNull();
+        assertThat(users.findByProviderAndProviderId(SocialProvider.GOOGLE, "unverified")).isEmpty();
+    }
+
+    @Test
+    void verifiedEmailAloneDoesNotCreateUserOrGrantConsent() throws Exception {
+        var google = google("new-user", true);
+        var request = new MockHttpServletRequest();
+        var response = new MockHttpServletResponse();
+        handler.onAuthenticationSuccess(request, response, google);
+        assertThat(response.getRedirectedUrl()).isEqualTo("/auth/agreements");
+        assertThat(users.findByProviderAndProviderId(SocialProvider.GOOGLE, "new-user")).isEmpty();
+
+        var pending = (PendingSignup) request.getSession().getAttribute("pendingSignup");
+        assertThat(pending.socialUserInfo().emailVerified()).isTrue();
+        var cookie = signupCookie(sessions, google, pending);
+        var body = mvc.perform(get("/auth/agreements").cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.termsVersion").value("1.0"))
+                .andExpect(jsonPath("$.data.privacyVersion").value("2.0"))
+                .andReturn().getResponse().getContentAsString();
+        String header = JsonPath.read(body, "$.data.csrfHeader");
+        String csrf = JsonPath.read(body, "$.data.csrfToken");
+        String agree = """
+                {"termsAgreed": true, "privacyAgreed": true}
+                """;
+
+        mvc.perform(post("/auth/agreements").cookie(cookie)
+                        .contentType(MediaType.APPLICATION_JSON).content(agree))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/auth/agreements").cookie(cookie).header(header, csrf)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"termsAgreed": true, "privacyAgreed": false}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("AUTH400_1"));
+        assertThat(users.findByProviderAndProviderId(SocialProvider.GOOGLE, "new-user")).isEmpty();
+
+        mvc.perform(post("/auth/agreements").cookie(cookie).header(header, csrf)
+                        .contentType(MediaType.APPLICATION_JSON).content(agree))
+                .andExpect(status().isOk());
+        var member = users.findByProviderAndProviderId(SocialProvider.GOOGLE, "new-user").orElseThrow();
+        assertThat(member.isVerified()).isTrue();
+        assertThat(member.getLastLoginAt()).isNotNull();
+        assertThat(agreements.existsByUserIdAndAgreementTypeAndAgreementVersion(
+                member.getId(), AgreementType.PRIVACY_CONSENT, "2.0")).isTrue();
+        mvc.perform(get("/auth/agreements").cookie(cookie))
+                .andExpect(status().isUnauthorized());
+
+        var nextLogin = new MockHttpServletResponse();
+        handler.onAuthenticationSuccess(new MockHttpServletRequest(), nextLogin, google);
+        assertThat(nextLogin.getStatus()).isEqualTo(200);
+        String accessToken = JsonPath.read(nextLogin.getContentAsString(), "$.data.accessToken");
+        assertThat(accessToken).isNotBlank();
+        mvc.perform(get("/me").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value(member.getId().intValue()));
+    }
+
+    @Test
+    void incompleteMemberFinishesConsentWithoutDuplicateAccountOrHistory() {
+        var member = users.save(User.builder().provider(SocialProvider.GOOGLE).providerId("partial").build());
+        agreements.save(new UserAgreement(member, AgreementType.TERMS_OF_SERVICE, "1.0", Instant.now()));
+        var info = GoogleUserInfoMapper.from((DefaultOidcUser) google("partial", true).getPrincipal());
+        assertThat(auth.login(info)).isEmpty();
+        assertThat(users.findById(member.getId()).orElseThrow().getLastLoginAt()).isNull();
+        var saved = auth.completeSignup(PendingSignup.create(info, "1.0", "2.0", clock), true, true);
+        assertThat(saved.getId()).isEqualTo(member.getId());
+        assertThat(auth.login(info)).get().extracting(User::isVerified).isEqualTo(true);
+    }
+
+    @Test
+    void cannotBypassEmailVerificationAtSignup() {
+        var info = GoogleUserInfoMapper.from((DefaultOidcUser) google("unconfirmed", false).getPrincipal());
+        var pending = PendingSignup.create(info, "1.0", "2.0", clock);
+        assertThatThrownBy(() -> auth.completeSignup(pending, true, true))
+                .isInstanceOfSatisfying(GeneralException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(ErrorStatus.EMAIL_NOT_VERIFIED));
+        assertThat(users.findByProviderAndProviderId(info.provider(), info.providerId())).isEmpty();
+    }
+
+    private OAuth2AuthenticationToken google(String subject, Boolean emailVerified) {
+        var builder = OidcIdToken.withTokenValue("test").subject(subject).claim("email", "user@example.org");
+        if (emailVerified != null) {
+            builder.claim("email_verified", emailVerified);
+        }
+        var principal = new DefaultOidcUser(List.of(new SimpleGrantedAuthority("ROLE_USER")), builder.build());
+        return new OAuth2AuthenticationToken(principal, principal.getAuthorities(), "google");
+    }
+
+    private <S extends Session> Cookie signupCookie(SessionRepository<S> repository,
+                                                    OAuth2AuthenticationToken google, PendingSignup pending) {
+        S session = repository.createSession();
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+                new SecurityContextImpl(google));
+        session.setAttribute("pendingSignup", pending);
+        repository.save(session);
+        return new Cookie("SCOLOCK_SESSION", Base64.getEncoder().encodeToString(
+                session.getId().getBytes(StandardCharsets.UTF_8)));
+    }
+}
