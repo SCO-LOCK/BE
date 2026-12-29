@@ -118,6 +118,8 @@ class SignupVerificationTests {
         assertThat(member.isVerified()).isTrue();
         assertThat(member.getLastLoginAt()).isNotNull();
         assertThat(agreements.existsByUserIdAndAgreementTypeAndAgreementVersion(
+                member.getId(), AgreementType.TERMS_OF_SERVICE, "1.0")).isTrue();
+        assertThat(agreements.existsByUserIdAndAgreementTypeAndAgreementVersion(
                 member.getId(), AgreementType.PRIVACY_CONSENT, "2.0")).isTrue();
         mvc.perform(get("/auth/agreements").cookie(cookie))
                 .andExpect(status().isUnauthorized());

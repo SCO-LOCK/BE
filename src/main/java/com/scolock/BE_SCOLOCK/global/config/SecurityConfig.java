@@ -98,7 +98,7 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR)
                         .permitAll()
 
-                        .requestMatchers(HttpMethod.GET, "/health", "/terms", "/privacy")
+                        .requestMatchers(HttpMethod.GET, "/health")
                         .permitAll()
 
                         .anyRequest().authenticated()

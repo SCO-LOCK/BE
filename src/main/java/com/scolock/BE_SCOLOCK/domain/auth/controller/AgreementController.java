@@ -11,6 +11,10 @@ import com.scolock.BE_SCOLOCK.global.apiPayload.ApiResponse;
 import com.scolock.BE_SCOLOCK.global.apiPayload.code.status.ErrorStatus;
 import com.scolock.BE_SCOLOCK.global.exception.GeneralException;
 import com.scolock.BE_SCOLOCK.global.security.token.RefreshTokenCookieProvider;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +29,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-
+@Tag(name = "Agreement", description = "소셜 회원가입 필수 약관 동의")
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/auth/agreements")
@@ -36,19 +40,28 @@ public class AgreementController {
     private final TokenService tokenService;
     private final RefreshTokenCookieProvider refreshTokenCookieProvider;
 
+    @Operation(summary = "가입 시 동의할 약관 버전과 CSRF 토큰 조회")
     @GetMapping
-    public ApiResponse<AgreementInfo> get(HttpServletRequest request, OAuth2AuthenticationToken authentication, CsrfToken csrf)
-    {
+    public ApiResponse<AgreementInfo> get(
+            HttpServletRequest request,
+            @Parameter(hidden = true) OAuth2AuthenticationToken authentication,
+            @Parameter(hidden = true) CsrfToken csrf
+    ) {
         PendingSignup pending = currentSignup(request, authentication);
         return ApiResponse.onSuccess(new AgreementInfo(pending.termsVersion(), pending.privacyVersion(),
                 csrf.getHeaderName(), csrf.getToken()));
     }
 
+    @Operation(
+            summary = "필수 약관 동의 저장 및 회원가입 완료",
+            description = "GET /auth/agreements와 동일한 가입 세션에서 응답의 csrfHeader 이름으로 csrfToken을 전송합니다. "
+                    + "두 항목 모두 동의하면 약관별 버전과 동의 시각을 저장하고 로그인 토큰을 발급합니다."
+    )
     @PostMapping
-    public ApiResponse<TokenResponse> agree(
+    public ApiResponse<TokenResponse> agreeAndCompleteSignup(
             HttpServletRequest request,
             HttpServletResponse response,
-            OAuth2AuthenticationToken authentication,
+            @Parameter(hidden = true) OAuth2AuthenticationToken authentication,
             @RequestBody AgreementRequest input
     ) {
         PendingSignup pending = currentSignup(request, authentication);
@@ -94,6 +107,11 @@ public class AgreementController {
     public record AgreementInfo(String termsVersion, String privacyVersion, String csrfHeader, String csrfToken) {
     }
 
-    public record AgreementRequest(boolean termsAgreed, boolean privacyAgreed) {
+    public record AgreementRequest(
+            @Schema(description = "서비스 이용약관 동의 여부", example = "true", requiredMode = Schema.RequiredMode.REQUIRED)
+            boolean termsAgreed,
+            @Schema(description = "개인정보 수집·이용 동의 여부", example = "true", requiredMode = Schema.RequiredMode.REQUIRED)
+            boolean privacyAgreed
+    ) {
     }
 }

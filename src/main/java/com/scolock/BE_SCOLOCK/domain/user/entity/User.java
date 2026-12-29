@@ -40,7 +40,7 @@ public class User extends BaseEntity {
     @Column(name = "email", length = 254)
     private String email;
 
-    // 서비스 이용약관과 개인정보 수집·이용에 모두 동의했는지 나타낸다.
+    // 서비스 이용약관과 개인정보 수집 이용에 모두 동의 여부
     @Column(name = "verified", nullable = false)
     private boolean verified;
 
