@@ -70,3 +70,5 @@ app:
     timeout: ${AI_ANALYSIS_TIMEOUT:60s}
   frontend:
     base-url: ${FRONTEND_BASE_URL}
+  cors:
+    allowed-origins: ${app.frontend.base-url}

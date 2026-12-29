@@ -23,12 +23,18 @@ import org.springframework.test.context.ActiveProfiles;
 class FlywayMigrationTests {
 
     @Test
-    void appliesSchemaWithoutLocalFixturesAndSkipsAppliedMigrations(
+    void requiresMemberOwnershipAndSkipsAppliedMigrations(
             @Autowired Flyway flyway, @Autowired JdbcTemplate jdbc) {
         assertThat(jdbc.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE success = 1 ORDER BY installed_rank",
-                String.class)).startsWith("1", "2", "3", "4", "5", "6", "7", "8");
+                String.class)).startsWith("1", "2", "3");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM client_requests", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM projects", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT IS_NULLABLE FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'projects'
+                  AND COLUMN_NAME = 'owner_id'
+                """, String.class)).isEqualTo("NO");
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE
                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'projects'

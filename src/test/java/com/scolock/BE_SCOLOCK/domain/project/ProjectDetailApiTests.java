@@ -74,15 +74,6 @@ class ProjectDetailApiTests extends MemberApiTestSupport {
     }
 
     @Test
-    void rejectsProjectWithoutAMemberOwner() throws Exception {
-        jdbc.update("update projects set owner_id = null where id = 1");
-
-        mockMvc.perform(get("/projects/1").with(asMember(1L)))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("PROJECT404"));
-    }
-
-    @Test
     void rejectsMemberWhoNoLongerHasRequiredConsent(@Autowired EntityManager entityManager) throws Exception {
         var device = asMember(1L);
         entityManager.flush();

@@ -202,6 +202,16 @@ class EntityMappingTests {
     }
 
     @Test
+    void rejectsProjectWithoutOwnerInDatabase() {
+        assertThatThrownBy(() -> entityManager.createNativeQuery("""
+                insert into projects (owner_id, name, created_at, updated_at)
+                values (null, '프로젝트', current_timestamp, current_timestamp)
+                """).executeUpdate())
+                .isInstanceOf(PersistenceException.class)
+                .hasRootCauseInstanceOf(java.sql.SQLIntegrityConstraintViolationException.class);
+    }
+
+    @Test
     void preventsDeletingReferencedOwner() {
         User owner = persistOwner();
         persist(Project.builder().owner(owner).name("프로젝트").build());

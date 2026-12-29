@@ -32,19 +32,16 @@ class ProjectListApiTests extends MemberApiTestSupport {
         jdbc.update("""
                 insert into projects (id, owner_id, name, created_at, updated_at)
                 values (1, 1, '내 프로젝트', current_timestamp, current_timestamp),
-                       (2, 2, '다른 프로젝트', current_timestamp, current_timestamp),
-                       (3, null, '소유자 미지정', current_timestamp, current_timestamp)
+                       (2, 2, '다른 프로젝트', current_timestamp, current_timestamp)
                 """);
         jdbc.update("""
                 insert into criteria_versions (id, project_id, version_no, status, created_at, updated_at)
                 values (1, 1, 1, 'CONFIRMED', current_timestamp, current_timestamp),
                        (2, 1, 2, 'DRAFT', current_timestamp, current_timestamp),
-                       (3, 2, 2, 'CONFIRMED', current_timestamp, current_timestamp),
-                       (4, 3, 1, 'CONFIRMED', current_timestamp, current_timestamp)
+                       (3, 2, 2, 'CONFIRMED', current_timestamp, current_timestamp)
                 """);
         completeExtraction(1);
         completeExtraction(3);
-        completeExtraction(4);
         jdbc.update("""
                 insert into criteria_extraction_runs (criteria_version_id, status, created_at, updated_at)
                 values (2, 'PROCESSING', current_timestamp, current_timestamp)

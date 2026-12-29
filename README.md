@@ -38,11 +38,11 @@ Google OAuth 클라이언트에 로컬 리디렉션 URI `http://localhost:8081/l
 
 ### 데이터베이스 준비
 
-`develop`의 V1을 적용한 DB는 기존 이력을 유지한 채 다음 버전부터 적용할 수 있습니다. **V8 적용 전에 기존 게스트 정보와 프로젝트 소유 관계를 백업하세요.** V8은 프로젝트와 하위 데이터를
-유지하지만 게스트 계정과 연결 정보는 삭제합니다.
-기존 프로젝트의 `owner_id`는 `NULL`로 남아 회원 계정에서 조회할 수 없습니다. 이관이 필요하면 V8 실행 전에 소유 관계를 별도로 보존하세요.
+비어 있는 DB 또는 V1과 V2만 적용된 DB를 사용합니다. **V3 적용 전 `projects`에 행이 없어야 합니다.** V3는 모든 프로젝트에 회원 소유자를 요구하고 기존 게스트 테이블을 삭제합니다.
+기존 프로젝트를 임의의 회원에게 배정하거나 삭제하는 처리는 없습니다.
 
-이 브랜치에서 이전에 수정한 V1이나 변경 전 V7을 적용한 로컬 DB는 체크섬이 다를 수 있습니다. 해당 DB를 보존하고 빈 DB로 시작하려면 다음과 같이 설정합니다.
+이전 버전의 V3 이후 마이그레이션이나 반복 시드를 실행했거나, Flyway 이력 없이 Hibernate로 생성한 테이블이 있다면 기존 DB를 보존하고 새 DB에서 시작합니다.
+다음은 로컬에서 새 DB를 사용하는 예시입니다.
 
 ```sql
 CREATE DATABASE scolock_member_local CHARACTER SET utf8mb4;
@@ -53,11 +53,8 @@ CREATE DATABASE scolock_member_local CHARACTER SET utf8mb4;
 | Windows PowerShell | `$env:LOCAL_DB_NAME = "scolock_member_local"` 설정 후 `.\gradlew.bat bootRun` |
 | macOS / Linux      | `LOCAL_DB_NAME=scolock_member_local ./gradlew bootRun`                        |
 
-기존 데이터를 이전하려면 적용 이력과 실제 스키마를 확인하고 별도 이관 절차를 준비합니다. 체크섬만 갱신해도 테이블 구조와 데이터는 바뀌지 않습니다. 이전 소유자 ID와 회원 ID가 같다는 이유로 프로젝트를 연결하지
-않습니다.
-
 `halfthon` 프로필은 `SPRING_PROFILES_ACTIVE=halfthon`, `DB_URL`, `FRONTEND_BASE_URL`과 공통 인증 환경 변수를 사용합니다.
-기본 포트는 `8081`이며 `PORT`로 변경할 수 있습니다. 이 프로필은 Flyway를 사용하지 않으므로 Spring Session 테이블을 포함한 스키마를 미리 확인합니다.
+기본 포트는 `8081`이며 `PORT`로 변경할 수 있습니다. 배포 전 `DB_URL`이 가리키는 DB의 Flyway 이력과 프로젝트 수를 확인합니다.
 
 ## Google 로그인과 회원 인증
 
@@ -95,21 +92,20 @@ Google 인증 결과는 백엔드의 `/login/oauth2/code/google`에서 받습니
 액세스 토큰의 기본 유효기간은 30분이며, 재발급해도 최초 로그인 시점부터 14일인 세션 만료 시각은 유지됩니다.
 
 프로젝트는 로그인한 회원의 `users.id`를 `projects.owner_id`에 저장합니다. 요청 사항, 제작 기준, 분석 결과도 연결된 프로젝트의 소유자만 조회하거나 변경할 수 있습니다. 인증이 유효하지
-않으면 `401`, 타인 소유 또는 소유자 미지정 프로젝트를 직접 조회하면 `404`를 반환합니다.
+않으면 `401`, 다른 회원의 프로젝트를 직접 조회하면 `404`를 반환합니다.
 
 ## Flyway 마이그레이션
 
-`local`에서는 Flyway가 `src/main/resources/db/migration`의 버전별 SQL을 적용하고 Hibernate가 `ddl-auto=validate`로 매핑을 검증합니다.
+`local`과 `halfthon` 모두 시작할 때 Flyway가 `src/main/resources/db/migration`의 SQL을 순서대로 적용하고 Hibernate가 `ddl-auto=validate`로 매핑을 검증합니다.
 
-| 버전  | 내용                                                                                            |
-|-------|-------------------------------------------------------------------------------------------------|
-| V1    | 초기 프로젝트 및 게스트 소유 구조를 생성합니다.                                                 |
-| V2    | OAuth2 로그인과 CSRF에 사용하는 Spring Session 테이블을 생성합니다.                             |
-| V3    | 소셜 계정 정보를 저장하는 `users` 테이블을 생성합니다.                                          |
-| V4~V5 | 회원별 약관 동의 이력과 필수 동의 완료 여부인 `users.verified`를 관리합니다.                    |
-| V6    | 기기별 로그인 상태와 리프레시 토큰 해시를 저장하는 `auth_sessions`를 생성합니다.                |
-| V7    | `projects.owner_id`와 회원별 조회 인덱스를 추가하고 `users.id`를 참조하는 외래 키를 설정합니다. |
-| V8    | 프로젝트와 하위 데이터를 유지하면서 기존 게스트 소유 컬럼과 게스트 테이블을 제거합니다.         |
+| 버전 | 내용 |
+|------|------|
+| V1 | 프로젝트, 제작 기준, 요청 및 분석 등 초기 스키마를 생성합니다. |
+| V2 | OAuth2 로그인과 CSRF에 사용하는 Spring Session 테이블을 생성합니다. |
+| V3 | `users`, `user_agreements`, `auth_sessions`를 생성하고 프로젝트 소유자를 회원으로 전환합니다. |
+
+V3부터 `projects.owner_id`는 `NOT NULL`이며 `users.id`를 참조합니다. 회원별 조회에는 `(owner_id, created_at)` 인덱스를 사용합니다.
+`users.verified`는 필수 약관 동의 완료 여부를 나타냅니다.
 
 적용 이력은 `flyway_schema_history`에서 확인합니다. 이후 배포된 스키마를 변경할
 때는 [Flyway 버전별 마이그레이션](https://documentation.red-gate.com/flyway/flyway-concepts/migrations/versioned-migrations) 원칙에 따라
@@ -126,7 +122,7 @@ Google 인증 결과는 백엔드의 `/login/oauth2/code/google`에서 받습니
 ### MySQL 마이그레이션 통합 테스트
 
 로컬 MySQL에 테스트 전용 DB `scolock_flyway_test`를 만들고 `DB_USERNAME`, `DB_PASSWORD`를 설정합니다.
-아래 명령은 공통 마이그레이션, Hibernate 검증, 로컬 샘플 데이터 제외, 재실행 및 JDBC 세션 저장·조회를 확인합니다.
+아래 명령은 공통 마이그레이션, Hibernate 검증, 프로젝트 소유자 필수 제약과 외래 키, 재실행 및 JDBC 세션 저장·조회를 확인합니다.
 포트 변수가 없으면 이 테스트는 건너뜁니다.
 
 ```bash
@@ -245,23 +241,10 @@ JPG·JPEG·PNG는 실제 형식과 디코딩 가능 여부를 검사하며, 디�
 
 테스트에서는 AI를 대체하여 실제 API 호출과 과금 없이 성공, 빈 결과, 응답 형식 오류, 시간초과, 접근 권한, 중복 실행, 재시도를 검증합니다.
 
-## 하프톤 API 테스트 초기 데이터
+## 회원 프로젝트 예시
 
-`local`에서는 Flyway가 `src/main/resources/db/local/R__halfthon_seed.sql`을 최초 실행 시와 파일 내용이 변경될 때 적용합니다.
-기존 `halfthon` 프로필은 같은 파일을 Spring SQL 초기화로 실행합니다. 공통 마이그레이션에는 샘플 데이터가 없습니다.
+`local`과 `halfthon` 모두 샘플 데이터를 자동으로 넣지 않습니다. 로그인 후 [LUMEN 프로젝트와 요청 예시 8개](docs/project-example.md)를 사용해 본인 계정에서 프로젝트 생성부터 분석까지 확인할 수 있습니다.
 
-| 데이터    | ID     | 내용                                    |
-|-----------|--------|-----------------------------------------|
-| 소유 회원 | 미지정 | 샘플을 실제 회원에게 자동 배정하지 않음 |
-| 프로젝트  | 1      | LUMEN 남성 향수 SNS 광고                |
-| 제작 기준 | 1      | 버전 1, 8개 항목의 전체 기준 텍스트     |
-| 요청      | 1~8    | 제공된 Case 1~8 순서                    |
-
-초기 데이터용 ID가 비어 있는 개발 DB에서 사용하세요. 재시작 시 이미 있는 ID는 건너뛰며 기존 데이터와 분석 이력은 변경하지 않습니다.
-Case 2와 3은 기획에 적힌 동일한 문구를 각각 별도 요청으로 저장했습니다. 기대 결과와 질문은 SQL 주석에만 기록합니다.
-샘플 프로젝트는 `owner_id` 값이 `NULL`이므로 회원의 프로젝트 목록과 상세 조회에서 제외됩니다. API를 직접 확인할 때는 Google 로그인 후 `POST /projects`로 본인 프로젝트를 만들고,
-반환된 프로젝트 ID를 사용해 요청 사항을 등록하고 분석을 실행합니다.
-
-분석 호출에는 `OPENAI_API_KEY`가 필요합니다. 당일 검증 기준의 30초 제한은 `AI_ANALYSIS_TIMEOUT=30s`로 설정할 수 있습니다.
+분석 호출에는 `OPENAI_API_KEY`가 필요합니다. 분석 제한 시간을 30초로 지정하려면 `AI_ANALYSIS_TIMEOUT=30s`로 설정합니다.
 Case 8은 접수 후 DB 상태 `COMPLETED`와 빈 `findings`를 기대하며, 안내 문구는 FE에서 표시합니다.
 각 결과는 문제 탐지 여부, 불필요한 경고 여부, 근거의 납득 가능성, 질문의 실제 전달 가능성으로 확인합니다.

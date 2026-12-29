@@ -5,8 +5,6 @@ spring:
         connectionTimeZone: "+00:00"
         forceConnectionTimeZoneToSession: true
     url: "jdbc:mysql://localhost:3306/${LOCAL_DB_NAME:scolock_dev}?allowPublicKeyRetrieval=true&useSSL=false&characterEncoding=UTF-8"
-  flyway:
-    locations: classpath:db/migration,classpath:db/local
   jpa:
     open-in-view: false
     show-sql: true
