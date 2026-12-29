@@ -1,5 +1,8 @@
 package com.scolock.BE_SCOLOCK.domain;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import com.scolock.BE_SCOLOCK.domain.analysis.entity.RequestAnalysisItem;
 import com.scolock.BE_SCOLOCK.domain.analysis.entity.RequestAnalysisRun;
 import com.scolock.BE_SCOLOCK.domain.analysis.enums.RequestAnalysisClassification;
@@ -11,7 +14,8 @@ import com.scolock.BE_SCOLOCK.domain.criteria.enums.CriteriaVersionStatus;
 import com.scolock.BE_SCOLOCK.domain.criteria.enums.ExtractionStatus;
 import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
 import com.scolock.BE_SCOLOCK.domain.request.entity.ClientRequest;
-import com.scolock.BE_SCOLOCK.domain.guest.entity.GuestUser;
+import com.scolock.BE_SCOLOCK.domain.user.entity.User;
+import com.scolock.BE_SCOLOCK.domain.user.enums.SocialProvider;
 import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
@@ -20,9 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -34,8 +36,8 @@ class EntityMappingTests {
 
     @Test
     void persistsAllEntitiesWithRelationshipsDefaultsAuditingAndJson() {
-        GuestUser guest = persist(GuestUser.create());
-        Project project = persist(Project.builder().guestOwner(guest).name("프로젝트").build());
+        User owner = persistOwner();
+        Project project = persist(Project.builder().owner(owner).name("프로젝트").build());
         CriteriaVersion version = persist(CriteriaVersion.builder()
                 .project(project).versionNo(1).sourceText("제작 기준").build());
         CriteriaFile file = persist(CriteriaFile.builder().criteriaVersion(version)
@@ -58,9 +60,10 @@ class EntityMappingTests {
         assertThat(loaded.getRequestExcerpt()).isNull();
         assertThat(loaded.getTitle()).isEqualTo("제작 정보 확인");
         assertThat(loaded.getClassification()).isEqualTo(RequestAnalysisClassification.MISSING_INFO);
-        assertThat(loadedRun.getResultJson()).isEqualTo(json);
+        var mapper = JsonMapper.builder().build();
+        assertThat(mapper.readTree(loadedRun.getResultJson())).isEqualTo(mapper.readTree(json));
         assertThat(loadedRun.getStatus()).isEqualTo(AiRunStatus.PENDING);
-        assertThat(loadedRun.getClientRequest().getProject().getGuestOwner().getId()).isEqualTo(guest.getId());
+        assertThat(loadedRun.getClientRequest().getProject().getOwner().getId()).isEqualTo(owner.getId());
         CriteriaVersion loadedVersion = loadedRun.getCriteriaVersion();
         assertThat(loadedVersion.getId()).isEqualTo(version.getId());
         assertThat(loadedVersion.getSourceText()).isEqualTo("제작 기준");
@@ -68,8 +71,8 @@ class EntityMappingTests {
         assertThat(loadedVersion.getConfirmedAt()).isNull();
         assertThat(entityManager.find(CriteriaFile.class, file.getId()).getTextExtractionStatus())
                 .isEqualTo(ExtractionStatus.PENDING);
-        assertThat(guest.getCreatedAt()).isNotNull();
-        assertThat(guest.getUpdatedAt()).isNotNull();
+        assertThat(owner.getCreatedAt()).isNotNull();
+        assertThat(owner.getUpdatedAt()).isNotNull();
         assertThat(project.getCreatedAt()).isNotNull();
         assertThat(project.getUpdatedAt()).isNotNull();
         assertThat(version.getCreatedAt()).isNotNull();
@@ -84,8 +87,8 @@ class EntityMappingTests {
 
     @Test
     void mapsMultipleExtractionRunsForOneCriteriaVersion() {
-        GuestUser guest = persist(GuestUser.create());
-        Project project = persist(Project.builder().guestOwner(guest).name("프로젝트").build());
+        User owner = persistOwner();
+        Project project = persist(Project.builder().owner(owner).name("프로젝트").build());
         CriteriaVersion version = persist(CriteriaVersion.builder().project(project).versionNo(1).build());
         entityManager.flush();
         entityManager.createNativeQuery("""
@@ -103,8 +106,8 @@ class EntityMappingTests {
 
     @Test
     void enforcesCriteriaItemOrderPerVersion() {
-        GuestUser guest = persist(GuestUser.create());
-        Project project = persist(Project.builder().guestOwner(guest).name("프로젝트").build());
+        User owner = persistOwner();
+        Project project = persist(Project.builder().owner(owner).name("프로젝트").build());
         CriteriaVersion first = persist(CriteriaVersion.builder().project(project).versionNo(1).build());
         CriteriaVersion second = persist(CriteriaVersion.builder().project(project).versionNo(2).build());
         String insert = """
@@ -126,11 +129,12 @@ class EntityMappingTests {
 
     @Test
     void rejectsInvalidAiRunStatusWrittenWithSql() {
-        GuestUser guest = persist(GuestUser.create());
-        Project project = persist(Project.builder().guestOwner(guest).name("프로젝트").build());
+        User owner = persistOwner();
+        Project project = persist(Project.builder().owner(owner).name("프로젝트").build());
         CriteriaVersion version = persist(CriteriaVersion.builder().project(project).versionNo(1).build());
         ClientRequest request = persist(ClientRequest.builder().project(project).requestText("요청").build());
-        RequestAnalysisRun run = persist(RequestAnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
+        RequestAnalysisRun run = persist(
+                RequestAnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
         entityManager.flush();
         entityManager.clear();
 
@@ -142,15 +146,15 @@ class EntityMappingTests {
     }
 
     @Test
-    void excludesUserFromGuestPersistence() {
+    void includesUserInPersistence() {
         assertThat(entityManager.getMetamodel().getEntities())
-                .noneMatch(entity -> entity.getName().equals("User"));
+                .anyMatch(entity -> entity.getName().equals("User"));
     }
 
     @Test
     void rejectsDuplicateVersionNumberWithinProject() {
-        GuestUser guest = persist(GuestUser.create());
-        Project project = persist(Project.builder().guestOwner(guest).name("프로젝트").build());
+        User owner = persistOwner();
+        Project project = persist(Project.builder().owner(owner).name("프로젝트").build());
         persist(CriteriaVersion.builder().project(project).versionNo(1).build());
         assertThatThrownBy(() -> {
             persist(CriteriaVersion.builder().project(project).versionNo(1).build());
@@ -160,11 +164,12 @@ class EntityMappingTests {
 
     @Test
     void rejectsNullSuggestedQuestionInDatabase() {
-        GuestUser guest = persist(GuestUser.create());
-        Project project = persist(Project.builder().guestOwner(guest).name("프로젝트").build());
+        User owner = persistOwner();
+        Project project = persist(Project.builder().owner(owner).name("프로젝트").build());
         CriteriaVersion version = persist(CriteriaVersion.builder().project(project).versionNo(1).build());
         ClientRequest request = persist(ClientRequest.builder().project(project).requestText("요청").build());
-        RequestAnalysisRun run = persist(RequestAnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
+        RequestAnalysisRun run = persist(
+                RequestAnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
         RequestAnalysisItem item = persist(RequestAnalysisItem.builder().analysisRun(run).itemOrder(1)
                 .title("색상 확인").classification(RequestAnalysisClassification.MISSING_INFO)
                 .reason("색상 값 누락").suggestedQuestion("어떤 색상인가요?").build());
@@ -179,11 +184,12 @@ class EntityMappingTests {
 
     @Test
     void rejectsDuplicateItemOrderWithinAnalysis() {
-        GuestUser guest = persist(GuestUser.create());
-        Project project = persist(Project.builder().guestOwner(guest).name("프로젝트").build());
+        User owner = persistOwner();
+        Project project = persist(Project.builder().owner(owner).name("프로젝트").build());
         CriteriaVersion version = persist(CriteriaVersion.builder().project(project).versionNo(1).build());
         ClientRequest request = persist(ClientRequest.builder().project(project).requestText("요청").build());
-        RequestAnalysisRun run = persist(RequestAnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
+        RequestAnalysisRun run = persist(
+                RequestAnalysisRun.builder().clientRequest(request).criteriaVersion(version).build());
         persist(RequestAnalysisItem.builder().analysisRun(run).itemOrder(1).requestExcerpt("요청")
                 .title("요청 의미 확인").suggestedQuestion("어떤 의미인가요?")
                 .classification(RequestAnalysisClassification.AMBIGUOUS).reason("요청 해석 확인 필요").build());
@@ -196,16 +202,32 @@ class EntityMappingTests {
     }
 
     @Test
-    void preventsDeletingReferencedGuest() {
-        GuestUser guest = persist(GuestUser.create());
-        persist(Project.builder().guestOwner(guest).name("프로젝트").build());
+    void rejectsProjectWithoutOwnerInDatabase() {
+        assertThatThrownBy(() -> entityManager.createNativeQuery("""
+                insert into projects (owner_id, name, created_at, updated_at)
+                values (null, '프로젝트', current_timestamp, current_timestamp)
+                """).executeUpdate())
+                .isInstanceOf(PersistenceException.class)
+                .hasRootCauseInstanceOf(java.sql.SQLIntegrityConstraintViolationException.class);
+    }
+
+    @Test
+    void preventsDeletingReferencedOwner() {
+        User owner = persistOwner();
+        persist(Project.builder().owner(owner).name("프로젝트").build());
         entityManager.flush();
         entityManager.clear();
-        GuestUser referencedGuest = entityManager.find(GuestUser.class, guest.getId());
+        User referencedOwner = entityManager.find(User.class, owner.getId());
         assertThatThrownBy(() -> {
-            entityManager.remove(referencedGuest);
+            entityManager.remove(referencedOwner);
             entityManager.flush();
         }).isInstanceOf(PersistenceException.class);
+    }
+
+    private User persistOwner() {
+        User user = User.builder().provider(SocialProvider.GOOGLE).providerId("project-owner").build();
+        user.completeAgreement();
+        return persist(user);
     }
 
     private <T> T persist(T entity) {

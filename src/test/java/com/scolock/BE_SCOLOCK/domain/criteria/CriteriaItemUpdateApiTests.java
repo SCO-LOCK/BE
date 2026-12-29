@@ -1,5 +1,6 @@
 package com.scolock.BE_SCOLOCK.domain.criteria;
 
+import com.scolock.BE_SCOLOCK.domain.MemberApiTestSupport;
 import jakarta.persistence.EntityManager;
 import java.sql.Timestamp;
 import org.junit.jupiter.api.BeforeEach;
@@ -11,13 +12,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
-import static com.scolock.BE_SCOLOCK.domain.GuestApiRequests.asGuest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -27,10 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-class CriteriaItemUpdateApiTests {
-
-    @Autowired
-    private JdbcIndexedSessionRepository sessions;
+class CriteriaItemUpdateApiTests extends MemberApiTestSupport {
 
     @Autowired
     private MockMvc mockMvc;
@@ -43,13 +39,9 @@ class CriteriaItemUpdateApiTests {
 
     @BeforeEach
     void createProjectsWithCriteria() {
+        createMembers();
         jdbc.update("""
-                insert into guest_users (id, created_at, updated_at)
-                values (1, current_timestamp, current_timestamp),
-                       (2, current_timestamp, current_timestamp)
-                """);
-        jdbc.update("""
-                insert into projects (id, guest_owner_id, name, created_at, updated_at)
+                insert into projects (id, owner_id, name, created_at, updated_at)
                 values (1, 1, 'My project', current_timestamp, current_timestamp),
                        (2, 2, 'Other project', current_timestamp, current_timestamp)
                 """);
@@ -94,7 +86,7 @@ class CriteriaItemUpdateApiTests {
         Timestamp firstItemTimestamp = updatedAt(101);
         Timestamp secondItemTimestamp = updatedAt(102);
 
-        mockMvc.perform(put("/projects/{projectId}/criteria/confirm", 1).with(asGuest(sessions, 1L))
+        mockMvc.perform(put("/projects/{projectId}/criteria/confirm", 1).with(asMember(1L))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"items":[
@@ -151,7 +143,7 @@ class CriteriaItemUpdateApiTests {
     @Test
     void rejectsAProjectWithoutACriteriaVersion() throws Exception {
         jdbc.update("""
-                insert into projects (id, guest_owner_id, name, created_at, updated_at)
+                insert into projects (id, owner_id, name, created_at, updated_at)
                 values (3, 1, 'Project without criteria', current_timestamp, current_timestamp)
                 """);
 
@@ -162,7 +154,15 @@ class CriteriaItemUpdateApiTests {
 
     @Test
     void rejectsEditingAnotherUsersProject() throws Exception {
-        updateItems(2, 301).andExpect(status().isForbidden());
+        updateItems(2, 301)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("PROJECT404"));
+
+        entityManager.flush();
+        assertThat(jdbc.queryForObject("select content from criteria_items where id = 301", String.class))
+                .isEqualTo("60 seconds");
+        assertThat(jdbc.queryForObject("select status from criteria_versions where id = 30", String.class))
+                .isEqualTo("DRAFT");
     }
 
     private ResultActions updateItems(int projectId, int... itemIds) throws Exception {
@@ -176,7 +176,7 @@ class CriteriaItemUpdateApiTests {
                       {"id":%d,"title":"Video length","content":"30 seconds"}
                       """.formatted(itemId));
         }
-        return mockMvc.perform(put("/projects/{projectId}/criteria/confirm", projectId).with(asGuest(sessions, 1L))
+        return mockMvc.perform(put("/projects/{projectId}/criteria/confirm", projectId).with(asMember(1L))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"items":[%s]}

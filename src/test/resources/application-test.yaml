@@ -1,26 +1,40 @@
 spring:
+  datasource:
+    url: jdbc:tc:mysql:8.4.0:///scolock_test
+    driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
+    username: test
+    password: test
+    hikari:
+      connection-init-sql: "SET time_zone = '+00:00'"
   flyway:
-    enabled: false
+    enabled: true
+    locations: classpath:db/migration
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  session:
+    jdbc:
+      initialize-schema: never
   ai:
     openai:
       api-key: test-key-not-used
-  datasource:
-    hikari:
-      connection-init-sql: "SET TIME ZONE 'UTC'"
-    url: "jdbc:h2:mem:scolock-test;DB_CLOSE_ON_EXIT=FALSE"
-    driver-class-name: org.h2.Driver
-    username: sa
-    password: ""
-  jpa:
-    hibernate:
-      ddl-auto: create-drop
-    open-in-view: false
-
-  session:
-    jdbc:
-      initialize-schema: always
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: test-client
+            client-secret: test-secret
 
 app:
-  guest:
+  frontend:
+    base-url: http://localhost:3000
+  cors:
     allowed-origins: http://localhost:3000
-    cookie-secure: false
+  session-cookie:
+    secure: false
+  refresh-cookie:
+    secure: false
+  jwt:
+    secret: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=

@@ -4,9 +4,7 @@ spring:
       data-source-properties:
         connectionTimeZone: "+00:00"
         forceConnectionTimeZoneToSession: true
-    url: "jdbc:mysql://localhost:3306/${LOCAL_DB_NAME:scolock_db}?allowPublicKeyRetrieval=true&useSSL=false&characterEncoding=UTF-8"
-  flyway:
-    locations: classpath:db/migration,classpath:db/local
+    url: "jdbc:mysql://localhost:3306/${LOCAL_DB_NAME:scolock_dev}?allowPublicKeyRetrieval=true&useSSL=false&characterEncoding=UTF-8"
   jpa:
     open-in-view: false
     show-sql: true
@@ -14,7 +12,11 @@ spring:
     timeout: 7d
 
 app:
-  guest:
-    cookie-secure: false
-    cookie-same-site: Lax
+  cors:
     allowed-origins: http://localhost:3000,http://localhost:5173
+  session-cookie:
+    secure: false
+  refresh-cookie:
+    secure: false
+  frontend:
+    base-url: ${FRONTEND_BASE_URL:http://localhost:5173}

@@ -34,8 +34,8 @@ public class ClientRequestService {
     }
 
     @Transactional
-    public ClientRequestResponse create(Long projectId, Long guestUserId, CreateClientRequestRequest input) {
-        Project project = projectService.getOwnedProject(projectId, guestUserId);
+    public ClientRequestResponse create(Long projectId, Long userId, CreateClientRequestRequest input) {
+        Project project = projectService.getOwnedProject(projectId, userId);
 
         ClientRequest request = ClientRequest.builder()
                 .project(project)
@@ -44,8 +44,8 @@ public class ClientRequestService {
         return ClientRequestResponse.from(clientRequestRepository.save(request));
     }
 
-    public ClientRequestListResponse list(Long projectId, Long guestUserId) {
-        projectService.getOwnedProject(projectId, guestUserId);
+    public ClientRequestListResponse list(Long projectId, Long userId) {
+        projectService.getOwnedProject(projectId, userId);
         List<ClientRequest> requests = clientRequestRepository.findByProjectIdOrderByCreatedAtDescIdDesc(projectId);
         List<RunStatus> runs = analysisRunRepository.findByClientRequestProjectIdOrderByCreatedAtDescIdDesc(projectId);
         Map<Long, RunStatus> latestByRequest = new HashMap<>();

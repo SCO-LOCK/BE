@@ -1,12 +1,13 @@
 package com.scolock.BE_SCOLOCK.domain.request;
 
+import com.scolock.BE_SCOLOCK.domain.MemberApiTestSupport;
 import com.jayway.jsonpath.JsonPath;
 import com.scolock.BE_SCOLOCK.domain.analysis.entity.RequestAnalysisRun;
 import com.scolock.BE_SCOLOCK.domain.criteria.entity.CriteriaVersion;
 import com.scolock.BE_SCOLOCK.domain.project.entity.Project;
 import com.scolock.BE_SCOLOCK.domain.request.entity.ClientRequest;
 import com.scolock.BE_SCOLOCK.domain.request.repository.ClientRequestRepository;
-import com.scolock.BE_SCOLOCK.domain.guest.entity.GuestUser;
+import com.scolock.BE_SCOLOCK.domain.user.entity.User;
 import com.scolock.BE_SCOLOCK.global.enums.AiRunStatus;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
@@ -18,13 +19,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-import static com.scolock.BE_SCOLOCK.domain.GuestApiRequests.asGuest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -35,17 +33,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-class ClientRequestApiTests {
-
-    @Autowired
-    private JdbcIndexedSessionRepository sessions;
+class ClientRequestApiTests extends MemberApiTestSupport {
 
     @Autowired
     private MockMvc mockMvc;
     @Autowired
     private EntityManager entityManager;
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
     @Autowired
     private ClientRequestRepository clientRequestRepository;
 
@@ -53,12 +46,7 @@ class ClientRequestApiTests {
 
     @BeforeEach
     void setUp() {
-        // 자동 증가 시퀀스나 테스트 실행 순서에 의존하지 않고 임시 사용자 ID를 준비한다.
-        jdbcTemplate.update("""
-                insert into guest_users (id, created_at, updated_at)
-                values (1, current_timestamp, current_timestamp),
-                       (2, current_timestamp, current_timestamp)
-                """);
+        createMembers();
         projectId = createProject(1L);
     }
 
@@ -79,7 +67,7 @@ class ClientRequestApiTests {
         Project other = entityManager.getReference(Project.class, createProject(1L));
         clientRequestRepository.save(ClientRequest.builder().project(other).requestText("다른 프로젝트 요청").build());
 
-        mockMvc.perform(get("/projects/{projectId}/requests", projectId).with(asGuest(sessions, 1L)))
+        mockMvc.perform(get("/projects/{projectId}/requests", projectId).with(asMember(1L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.requests.length()").value(2))
                 .andExpect(jsonPath("$.data.requests[0].requestId").value(pending.getId()))
@@ -94,7 +82,7 @@ class ClientRequestApiTests {
 
     @Test
     void returnsEmptyListForProjectWithoutRequests() throws Exception {
-        mockMvc.perform(get("/projects/{projectId}/requests", projectId).with(asGuest(sessions, 1L)))
+        mockMvc.perform(get("/projects/{projectId}/requests", projectId).with(asMember(1L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.requests").isArray())
                 .andExpect(jsonPath("$.data.requests").isEmpty());
@@ -102,15 +90,15 @@ class ClientRequestApiTests {
 
     @Test
     void checksProjectBeforeListingRequests() throws Exception {
-        mockMvc.perform(get("/projects/{projectId}/requests", createProject(2L)).with(asGuest(sessions, 1L)))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(get("/projects/{projectId}/requests", Long.MAX_VALUE).with(asGuest(sessions, 1L)))
+        mockMvc.perform(get("/projects/{projectId}/requests", createProject(2L)).with(asMember(1L)))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/projects/{projectId}/requests", Long.MAX_VALUE).with(asMember(1L)))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void rejectsRequestTextOver2000Characters() throws Exception {
-        mockMvc.perform(post("/projects/{projectId}/requests", projectId).with(asGuest(sessions, 1L))
+        mockMvc.perform(post("/projects/{projectId}/requests", projectId).with(asMember(1L))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"requestText\":\"%s\"}".formatted("가".repeat(2001))))
                 .andExpect(status().isBadRequest())
@@ -120,7 +108,7 @@ class ClientRequestApiTests {
     @Test
     void createsRequestAndPersistsProjectRelationshipAndCreatedAt() throws Exception {
         Instant beforeCreation = Instant.now();
-        String response = mockMvc.perform(post("/projects/{projectId}/requests", projectId).with(asGuest(sessions, 1L))
+        String response = mockMvc.perform(post("/projects/{projectId}/requests", projectId).with(asMember(1L))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"requestText\":\"  버튼 색상을 변경해 주세요.\\n다음 주까지 부탁드립니다.  \"}"))
                 .andExpect(status().isCreated())
@@ -139,7 +127,7 @@ class ClientRequestApiTests {
         entityManager.clear();
         ClientRequest saved = clientRequestRepository.findById(id.longValue()).orElseThrow();
         assertThat(saved.getProject().getId()).isEqualTo(projectId);
-        assertThat(saved.getProject().getGuestOwner().getId()).isEqualTo(1L);
+        assertThat(saved.getProject().getOwner().getId()).isEqualTo(1L);
         assertThat(saved.getRequestText()).isEqualTo("  버튼 색상을 변경해 주세요.\n다음 주까지 부탁드립니다.  ");
         // DB의 타임스탬프 정밀도 차이를 허용한다.
         assertThat(saved.getCreatedAt()).isCloseTo(Instant.parse(createdAt),
@@ -151,7 +139,7 @@ class ClientRequestApiTests {
     @ValueSource(strings = {"{}", "{\"requestText\":null}", "{\"requestText\":\"\"}",
             "{\"requestText\":\" \\t\\n \"}"})
     void rejectsMissingOrBlankText(String body) throws Exception {
-        mockMvc.perform(post("/projects/{projectId}/requests", projectId).with(asGuest(sessions, 1L))
+        mockMvc.perform(post("/projects/{projectId}/requests", projectId).with(asMember(1L))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("COMMON400"))
@@ -162,7 +150,7 @@ class ClientRequestApiTests {
     @ParameterizedTest
     @ValueSource(strings = {"", "null", "{", "{\"requestText\":{}}", "{\"requestText\":[]}"})
     void rejectsInvalidJsonOrMissingBody(String body) throws Exception {
-        mockMvc.perform(post("/projects/{projectId}/requests", projectId).with(asGuest(sessions, 1L))
+        mockMvc.perform(post("/projects/{projectId}/requests", projectId).with(asMember(1L))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("COMMON400"));
@@ -172,7 +160,7 @@ class ClientRequestApiTests {
     @ParameterizedTest
     @ValueSource(strings = {"0", "-1", "abc", "9223372036854775808"})
     void rejectsInvalidProjectId(String id) throws Exception {
-        mockMvc.perform(post("/projects/{projectId}/requests", id).with(asGuest(sessions, 1L))
+        mockMvc.perform(post("/projects/{projectId}/requests", id).with(asMember(1L))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"requestText\":\"수정 요청\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("COMMON400"));
@@ -181,7 +169,7 @@ class ClientRequestApiTests {
 
     @Test
     void rejectsNonexistentProject() throws Exception {
-        mockMvc.perform(post("/projects/{projectId}/requests", Long.MAX_VALUE).with(asGuest(sessions, 1L))
+        mockMvc.perform(post("/projects/{projectId}/requests", Long.MAX_VALUE).with(asMember(1L))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"requestText\":\"수정 요청\"}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("PROJECT404"));
@@ -191,16 +179,16 @@ class ClientRequestApiTests {
     @Test
     void rejectsAnotherUsersProject() throws Exception {
         Long otherProjectId = createProject(2L);
-        mockMvc.perform(post("/projects/{projectId}/requests", otherProjectId).with(asGuest(sessions, 1L))
+        mockMvc.perform(post("/projects/{projectId}/requests", otherProjectId).with(asMember(1L))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"requestText\":\"수정 요청\"}"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("COMMON403"));
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("PROJECT404"));
         assertThat(clientRequestRepository.count()).isZero();
     }
 
     @Test
     void documentsRequestAndSuccessAndErrorResponses() throws Exception {
-        String body = mockMvc.perform(get("/v3/api-docs"))
+        String body = mockMvc.perform(get("/v3/api-docs").with(asMember(1L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paths['/projects/{projectId}/requests'].post.summary")
                         .value("클라이언트 요청 사항 등록"))
@@ -214,7 +202,7 @@ class ClientRequestApiTests {
 
         var document = JsonPath.parse(body);
         String responses = "$.paths['/projects/{projectId}/requests'].post.responses";
-        for (String code : java.util.List.of("400", "403", "404", "500")) {
+        for (String code : java.util.List.of("400", "401", "404", "500")) {
             Object content = document.read(responses + "['" + code + "'].content['application/json']");
             assertThat(content).isNotNull();
         }
@@ -230,7 +218,7 @@ class ClientRequestApiTests {
     }
 
     private Long createProject(Long ownerId) {
-        Project project = Project.builder().guestOwner(entityManager.getReference(GuestUser.class, ownerId))
+        Project project = Project.builder().owner(entityManager.getReference(User.class, ownerId))
                 .name("테스트 프로젝트").build();
         entityManager.persist(project);
         entityManager.flush();

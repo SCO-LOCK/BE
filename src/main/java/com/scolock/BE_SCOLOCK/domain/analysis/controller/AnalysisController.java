@@ -3,7 +3,6 @@ package com.scolock.BE_SCOLOCK.domain.analysis.controller;
 import com.scolock.BE_SCOLOCK.domain.analysis.dto.AnalysisResponse;
 import com.scolock.BE_SCOLOCK.domain.analysis.dto.CreateAnalysisResponse;
 import com.scolock.BE_SCOLOCK.domain.analysis.service.AnalysisService;
-import com.scolock.BE_SCOLOCK.domain.guest.service.GuestSessionService;
 import com.scolock.BE_SCOLOCK.global.apiPayload.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -12,10 +11,11 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,11 +27,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AnalysisController {
 
-    private final GuestSessionService guestSessionService;
     private final AnalysisService analysisService;
 
     @Operation(summary = "요청 사항 분석 생성",
-            description = "유효한 게스트 세션이 필요합니다. "
+            description = "Bearer 액세스 토큰이 필요합니다. "
                     + "사용자가 소유한 프로젝트의 최신 제작 기준으로 요청 사항을 비동기 분석합니다. "
                     + "요청 본문은 필요하지 않으며, 분석 완료를 기다리지 않고 생성된 분석 ID를 반환합니다. "
                     + "동일한 요청 사항에 대기 중이거나 진행 중이거나 완료된 분석이 있으면 새 분석을 생성할 수 없습니다.")
@@ -53,14 +52,14 @@ public class AnalysisController {
                                             {"code":"COMMON400","message":"잘못된 요청입니다.","data":null}
                                             """)
                             })),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403",
-                    description = "ID 1 사용자의 프로젝트가 아님",
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401",
+                    description = "액세스 토큰이 없거나 유효하지 않음",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiResponse.class),
                             examples = @ExampleObject(value = """
-                                    {"code":"COMMON403","message":"접근 권한이 없습니다.","data":null}
+                                    {"code":"COMMON401","message":"인증이 필요합니다.","data":null}
                                     """))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404",
-                    description = "프로젝트/요청 사항/제작 기준이 없거나 요청 사항이 해당 프로젝트에 속하지 않음",
+                    description = "본인 프로젝트 또는 해당 프로젝트의 요청 사항이나 제작 기준을 찾을 수 없음",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiResponse.class),
                             examples = {
                                     @ExampleObject(name = "프로젝트 없음", value = """
@@ -100,20 +99,20 @@ public class AnalysisController {
     @PostMapping("/projects/{projectId}/requests/{requestId}/analyses")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public ApiResponse<CreateAnalysisResponse> create(
-            HttpServletRequest servletRequest,
+            @AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "분석할 요청 사항이 속한 프로젝트 ID (양의 정수)", example = "1", required = true)
             @PathVariable @Positive(message = "프로젝트 ID는 양수여야 합니다.") Long projectId,
             @Parameter(description = "분석할 요청 사항 ID (양의 정수)", example = "1", required = true)
             @PathVariable @Positive(message = "요청 사항 ID는 양수여야 합니다.") Long requestId) {
-        Long guestUserId = guestSessionService.requireGuestId(servletRequest);
-        return ApiResponse.onAccepted(analysisService.create(projectId, requestId, guestUserId));
+        Long userId = Long.valueOf(jwt.getSubject());
+        return ApiResponse.onAccepted(analysisService.create(projectId, requestId, userId));
     }
 
     @Operation(summary = "AI 분석 조회",
             description = "분석 실행의 상태를 조회합니다. "
                     + "COMPLETED 상태일 때만 분석 결과를 반환합니다. "
                     + "대기·진행·실패 상태도 HTTP 200으로 반환하며, 실패 원인은 공개용 오류 정보로 제공합니다. "
-                    + "유효한 게스트 세션이 필요합니다.")
+                    + "Bearer 액세스 토큰이 필요합니다.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
                     description = "분석 상태 및 결과 조회 성공", useReturnTypeSchema = true,
@@ -140,14 +139,14 @@ public class AnalysisController {
                             examples = @ExampleObject(value = """
                                     {"code":"COMMON400","message":"잘못된 요청입니다.","data":{"analysisId":"분석 ID는 양수여야 합니다."}}
                                     """))),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403",
-                    description = "ID 1 사용자의 분석이 아님",
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401",
+                    description = "액세스 토큰이 없거나 유효하지 않음",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiResponse.class),
                             examples = @ExampleObject(value = """
-                                    {"code":"COMMON403","message":"접근 권한이 없습니다.","data":null}
+                                    {"code":"COMMON401","message":"인증이 필요합니다.","data":null}
                                     """))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404",
-                    description = "존재하지 않는 분석",
+                    description = "본인 프로젝트에서 해당 분석을 찾을 수 없음",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiResponse.class),
                             examples = @ExampleObject(value = """
                                     {"code":"ANALYSIS404","message":"분석을 찾을 수 없습니다.","data":null}
@@ -161,13 +160,13 @@ public class AnalysisController {
     })
     @GetMapping("/analyses/{analysisId}")
     public ApiResponse<AnalysisResponse> getAnalysis(
-            HttpServletRequest servletRequest,
+            @AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "분석 실행 ID (양의 정수)", example = "1", required = true)
             @PathVariable("analysisId")
             @Positive(message = "분석 ID는 양수여야 합니다.")
             Long analysisId
     ) {
-        Long guestUserId = guestSessionService.requireGuestId(servletRequest);
-        return ApiResponse.onSuccess(analysisService.getAnalysis(analysisId, guestUserId));
+        Long userId = Long.valueOf(jwt.getSubject());
+        return ApiResponse.onSuccess(analysisService.getAnalysis(analysisId, userId));
     }
 }

@@ -8,6 +8,16 @@ Project SCOLOCK {
 // Enum
 // ======================================
 
+Enum SocialProvider {
+  GOOGLE
+  KAKAO
+}
+
+Enum AgreementType {
+  TERMS_OF_SERVICE
+  PRIVACY_CONSENT
+}
+
 Enum ExtractionStatus {
   PENDING
   COMPLETED
@@ -39,20 +49,58 @@ Enum RequestAnalysisClassification {
 // 실제 JPA 생성 DDL은 Hibernate/DB 기본 정밀도를 따른다.
 
 // ======================================
-// 1. 사용자 (카카오 로그인)
+// 1. 사용자 (소셜 로그인)
 // ======================================
 
 Table users {
   id bigint [pk, increment]
-  kakao_id bigint [not null, unique, note: '카카오 앱 사용자 고유 ID']
+  provider SocialProvider [not null, note: '소셜 로그인 제공자']
+  provider_id varchar(255) [not null, note: '제공자가 발급한 사용자 고유 ID. 대소문자를 구분한다(utf8mb4_bin).']
   email varchar(254) [note: '선택 정보, 로그인 식별에 사용하지 않음']
+  verified boolean [not null, default: false, note: '서비스 이용약관과 개인정보 수집·이용에 모두 동의하면 true. 약관별 버전과 동의 시각은 user_agreements에 기록한다.']
   display_name varchar(100)
   profile_image_url varchar(1024)
   last_login_at datetime
   created_at datetime [not null]
   updated_at datetime [not null]
 
-  Note: '카카오 OAuth2 로그인 사용자'
+  indexes {
+    (provider, provider_id) [unique, name: 'uk_users_provider_provider_id']
+  }
+
+  Note: '소셜 로그인 제공자와 해당 제공자의 사용자 ID 조합으로 회원을 식별한다.'
+}
+
+Table user_agreements {
+  id bigint [pk, increment]
+  user_id bigint [not null]
+  agreement_type AgreementType [not null]
+  agreement_version varchar(50) [not null, note: '동의한 문서의 버전']
+  agreed_at datetime [not null]
+
+  indexes {
+    (user_id, agreement_type, agreement_version) [unique, name: 'uk_user_agreements_user_type_version']
+  }
+
+  Note: '회원이 동의한 이용약관과 개인정보 수집·이용 동의서의 버전별 이력'
+}
+
+Table auth_sessions {
+  id binary(16) [pk, note: '로그인 세션 UUID. Access Token의 sid에 사용한다.']
+  user_id bigint [not null]
+  refresh_token_hash varchar(64) [not null, note: 'Refresh Token의 SHA-256 해시']
+  expires_at datetime [not null, note: '세션 만료 시각']
+  revoked_at datetime [note: '세션 무효화 시각']
+  version bigint [not null, note: '낙관적 락 버전']
+  created_at datetime [not null]
+  updated_at datetime [not null]
+
+  indexes {
+    user_id [name: 'idx_auth_sessions_user_id']
+    refresh_token_hash [unique, name: 'uk_auth_sessions_refresh_token_hash']
+  }
+
+  Note: '회원은 여러 로그인 세션을 가질 수 있으며 각 세션을 개별적으로 무효화할 수 있다.'
 }
 
 // ======================================
@@ -241,6 +289,12 @@ Table request_analysis_items {
 // ======================================
 // 테이블 관계 (Foreign Keys)
 // ======================================
+
+// 사용자 → 약관 동의 이력 (1:N)
+Ref: user_agreements.user_id > users.id [delete: restrict, update: restrict]
+
+// 사용자 → 로그인 세션 (1:N)
+Ref fk_auth_sessions_user: auth_sessions.user_id > users.id [delete: restrict, update: restrict]
 
 // 사용자 → 프로젝트 (1:N)
 Ref: projects.owner_id > users.id [delete: restrict, update: restrict]
