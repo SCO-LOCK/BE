@@ -27,7 +27,7 @@ class FlywayMigrationTests {
             @Autowired Flyway flyway, @Autowired JdbcTemplate jdbc) {
         assertThat(jdbc.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE success = 1 ORDER BY installed_rank",
-                String.class)).startsWith("1", "2", "3", "4", "5", "6", "7");
+                String.class)).startsWith("1", "2", "3", "4", "5", "6", "7", "8");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM client_requests", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE
@@ -35,6 +35,15 @@ class FlywayMigrationTests {
                   AND COLUMN_NAME = 'owner_id'
                   AND REFERENCED_TABLE_NAME = 'users' AND REFERENCED_COLUMN_NAME = 'id'
                 """, Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM information_schema.TABLES
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'guest_users'
+                """, Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'projects'
+                  AND COLUMN_NAME = 'guest_owner_id'
+                """, Integer.class)).isZero();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
     }
 
