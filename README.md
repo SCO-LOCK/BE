@@ -4,20 +4,83 @@
 
 ## 🛠️ 개발 환경
 
-| 구분        | 기술 및 버전                              |
-|:------------|:------------------------------------------|
-| Language    | Java 21                                   |
-| Framework   | Spring Boot 4.1.2                         |
-| Build Tool  | Gradle 9.8.2 (Wrapper)                    |
-| Web         | Spring Web MVC                            |
-| Persistence | Spring Data JPA                           |
-| Database    | MySQL (`local`, `halfthon`) · H2 (테스트) |
-| Migration   | Flyway (MySQL)                           |
-| AI          | Spring AI 2.0.2 · OpenAI                  |
-| API Docs    | springdoc-openapi 3.2.0                   |
-| Validation  | Spring Boot Starter Validation            |
-| Library     | Lombok                                    |
-| Test        | Spring Boot Test · JUnit Platform         |
+| 구분        | 기술 및 버전                                     |
+|:------------|:-------------------------------------------------|
+| Language    | Java 21                                          |
+| Framework   | Spring Boot 4.1.2                                |
+| Build Tool  | Gradle 9.8.2 (Wrapper)                           |
+| Web         | Spring Web MVC                                   |
+| Persistence | Spring Data JPA                                  |
+| Database    | MySQL (`local`, `dev`, `halfthon`) · H2 (테스트) |
+| Migration   | Flyway (MySQL)                                   |
+| AI          | Spring AI 2.0.2 · OpenAI                         |
+| API Docs    | springdoc-openapi 3.2.0                          |
+| Validation  | Spring Boot Starter Validation                   |
+| Library     | Lombok                                           |
+| Test        | Spring Boot Test · JUnit Platform                |
+
+## Spring 프로필
+
+| 프로필                 | DB                    | 스키마 관리             | 샘플 데이터       |
+|------------------------|-----------------------|-------------------------|-------------------|
+| `local` (기본값)       | 로컬 MySQL            | Flyway + Hibernate 검증 | `db/local` 포함   |
+| `dev`                  | 개발 서버 MySQL (RDS) | Flyway + Hibernate 검증 | 없음              |
+| `test`                 | H2 메모리 DB          | Hibernate `create-drop` | 테스트별 설정     |
+| `halfthon` (기존 배포) | 기존 MySQL            | Hibernate `update`      | Spring SQL 초기화 |
+
+### AWS 개발 서버 실행
+
+배포할 때는 `SPRING_PROFILES_ACTIVE=dev`만 지정합니다. [환경 변수 예시](.env.dev.example)를 참고해 실행 환경에 값을 주입하세요. 애플리케이션은 `.env.dev` 파일을
+자동으로 읽지 않습니다.
+
+| 환경 변수                                       | 설정 방법                                                                                     |
+|-------------------------------------------------|-----------------------------------------------------------------------------------------------|
+| `DB_URL`                                        | RDS MySQL JDBC URL. 예시 형식은 `jdbc:mysql://<RDS 엔드포인트>:3306/scolock_db`               |
+| `DB_USERNAME`, `DB_PASSWORD`                    | 대상 DB에서 마이그레이션과 데이터 읽기·쓰기가 가능한 계정                                     |
+| `OPENAI_API_KEY`                                | 애플리케이션 시작에 필요한 API 키                                                             |
+| `GUEST_ALLOWED_ORIGINS`                         | 허용할 프론트엔드 주소. 경로와 끝의 슬래시를 제외하고 여러 주소는 쉼표로 구분                 |
+| `GUEST_COOKIE_SECURE`, `GUEST_COOKIE_SAME_SITE` | 기본값은 `true`, `Lax`. 프론트와 API가 서로 다른 사이트라면 HTTPS에서 `true`, `None`으로 설정 |
+| `PORT`                                          | 기본값 `8081`                                                                                 |
+| `S3_BUCKET`, `AWS_REGION`                       | 파일 업로드를 사용할 때 지정                                                                  |
+
+최초 배포 전 빈 DB를 준비합니다. 앱이 시작되면 `flyway_schema_history`에서 공통 마이그레이션 적용 이력을 확인할 수 있습니다. `dev`에서는 SQL 출력과 Open Session in
+View를 끕니다.
+
+## Docker Compose
+
+Docker Compose v2와 BuildKit을 사용합니다. 두 구성 모두 Spring `dev` 프로필을 실행하며 앱 포트는 호스트의 `127.0.0.1`에만 연결합니다.
+
+### 로컬에서 배포 구성 검증
+
+프로젝트 루트에서 실행하면 Java 21 앱 이미지를 빌드하고 MySQL 8.4 컨테이너가 쿼리를 받을 수 있을 때 앱을 시작합니다. 호스트에 설치된 MySQL이나 RDS에 연결하지 않습니다.
+
+```bash
+docker compose -f compose.local.yaml up -d --build --wait
+curl -fsS http://127.0.0.1:8081/health
+docker compose -f compose.local.yaml logs -f app
+```
+
+- 포트가 사용 중이라면 첫 명령 앞에 `LOCAL_APP_PORT=18081`을 붙이고 해당 포트로 접속합니다.
+- 로컬 HTTP 테스트용으로 Secure 쿠키를 끄고 임시 AI 키를 사용합니다. 실제 AI 호출과 S3 업로드에는 별도 설정이 필요합니다.
+- `docker compose -f compose.local.yaml down`으로 종료해도 MySQL 데이터는 전용 볼륨에 남습니다.
+
+### EC2에서 ECR 이미지 실행
+
+EC2에는 [compose.yaml](compose.yaml)과 값을 채운 `.env.dev`를 같은 디렉터리에 둡니다. ECR 로그인 후 `APP_IMAGE`에 커밋 SHA로 태그한 전체 이미지 URI를
+지정합니다. 아래 URI는 예시입니다.
+
+```bash
+chmod 600 .env.dev
+export APP_IMAGE=123456789012.dkr.ecr.ap-northeast-2.amazonaws.com/scolock-be-dev:abc1234
+docker compose config -q
+docker compose pull
+docker compose up -d --wait --wait-timeout 150
+curl -fsS http://127.0.0.1:8081/health
+```
+
+Compose가 `.env.dev`를 컨테이너에 전달하고 프로필과 포트를 `dev`, `8081`로 고정합니다. DB는 `DB_URL`로 지정한 외부 MySQL을 사용합니다. 호스트에서 실행하는 리버스 프록시는
+`http://127.0.0.1:8081`로 연결합니다.
+헬스 체크는 HTTP 응답을 확인합니다. 시작에 실패하면 `docker compose logs --tail=100 app`으로 DB 연결과 Flyway 로그를 확인합니다.
 
 ## 로컬 실행 및 테스트
 
@@ -27,8 +90,7 @@
 - IntelliJ 실행 구성에서도 환경 변수 이름 앞뒤에 공백이 없어야 합니다. 예를 들어 ` DB_PASSWORD`는 `DB_PASSWORD`와 다른 이름이므로 비밀번호가 전달되지 않습니다.
 - `.env`를 자동으로 불러오는 설정은 없습니다. 터미널 환경 변수 또는 IDE 실행 구성에 값을 지정합니다.
 - Flyway를 처음 적용할 때는 **빈 데이터베이스**가 필요합니다. 기존 `scolock_db`에 테이블이 있다면 아래 전환 절차를 따르세요.
-- DB를 사용하는 자동 테스트는 `test` 프로필의 H2 메모리 DB와 `ddl-auto=create-drop`을 사용합니다. 테스트 설정에서 AI 키를 대체하므로 MySQL과 실제 OpenAI API 키 없이
-  실행할 수 있습니다.
+- 기본 테스트는 `test` 프로필과 H2를 사용하며 실제 OpenAI API 키가 필요하지 않습니다. MySQL 통합 테스트는 별도로 활성화합니다.
 
 macOS / Linux:
 
@@ -57,7 +119,8 @@ DB 계정과 AI 키는 로컬과 동일한 환경 변수를 사용합니다. 기
 기존 로컬 DB를 보존하려면 MySQL에 새 DB를 만들고 실행 계정에 해당 DB의 테이블 생성·변경 및 데이터 읽기·쓰기 권한을 부여합니다.
 
 ```sql
-CREATE DATABASE scolock_local CHARACTER SET utf8mb4;
+CREATE
+DATABASE scolock_local CHARACTER SET utf8mb4;
 ```
 
 실행 환경에 `LOCAL_DB_NAME=scolock_local`을 추가한 뒤 `./gradlew bootRun`을 실행합니다. 기본 DB인 `scolock_db`가 비어 있으면 이 설정은 생략할 수 있습니다.
@@ -73,7 +136,7 @@ CREATE DATABASE scolock_local CHARACTER SET utf8mb4;
 ### MySQL 마이그레이션 통합 테스트
 
 로컬 MySQL에 테스트 전용 DB `scolock_flyway_test`를 만들고 `DB_USERNAME`, `DB_PASSWORD`를 설정합니다.
-아래 명령은 공통 마이그레이션, Hibernate 검증, 로컬 샘플 데이터 제외, 재실행 및 JDBC 세션 저장·조회를 확인합니다.
+아래 명령은 `dev` 프로필에서 DB 연결을 로컬 테스트 전용 DB로 지정해 공통 마이그레이션, Hibernate 검증, 로컬 샘플 데이터 제외, 재실행 및 JDBC 세션 저장·조회를 확인합니다.
 포트 변수가 없으면 이 테스트는 건너뜁니다.
 
 ```bash
@@ -95,17 +158,22 @@ curl http://localhost:8081/projects \
 ```
 
 `criteriaText`와 `file` 중 하나 이상을 전달합니다. 파일은 최대 10개, 합계 30MB까지 첨부할 수 있습니다.
-TXT·MD·PDF는 개당 10MB, JPG·JPEG·PNG는 개당 5MB가 상한입니다. 텍스트만 보낼 때도 `multipart/form-data`로 `name`과 `criteriaText`를 전송하고 `file` 필드는 생략합니다.
+TXT·MD·PDF는 개당 10MB, JPG·JPEG·PNG는 개당 5MB가 상한입니다. 텍스트만 보낼 때도 `multipart/form-data`로 `name`과 `criteriaText`를 전송하고 `file`
+필드는 생략합니다.
 
-TXT·MD는 UTF-8(BOM 허용)로 읽고, 텍스트 전용 PDF는 모든 페이지에서 본문을 추출합니다. 이미지·첨부 객체가 포함된 PDF와 암호화된 PDF는 차단합니다. 문서 본문은 파일별로 임시 저장합니다. JPG·JPEG·PNG는 실제 형식과 디코딩 가능 여부를 검사하며, 디코딩 메모리를 제한하기 위해 최대 2,400만 픽셀까지 처리합니다. 첨부 하나라도 검증에 실패하면 프로젝트 생성과 파일 업로드를 중단합니다.
+TXT·MD는 UTF-8 (BOM 허용)로 읽고, 텍스트 전용 PDF는 모든 페이지에서 본문을 추출합니다. 이미지·첨부 객체가 포함된 PDF와 암호화된 PDF는 차단합니다. 문서 본문은 파일별로 임시 저장합니다.
+JPG·JPEG·PNG는 실제 형식과 디코딩 가능 여부를 검사하며, 디코딩 메모리를 제한하기 위해 최대 2,400만 픽셀까지 처리합니다. 첨부 하나라도 검증에 실패하면 프로젝트 생성과 파일 업로드를 중단합니다.
 
 ## 프로젝트 AI 제작 기준 추출
 
-`POST /projects/{projectId}/criteria/extractions`를 본문 없이 호출하면 서버가 최신 제작 기준 초안의 추출 작업을 접수합니다. HTTP 202 응답의 `data.extractionRunId`는 별도 상태·결과 조회에 사용할 ID입니다. 같은 제출을 재전송할 때는 선택 헤더 `Idempotency-Key`를 재사용하고, 실패 후 수동 재시도에는 새 키를 사용합니다.
+`POST /projects/{projectId}/criteria/extractions`를 본문 없이 호출하면 서버가 최신 제작 기준 초안의 추출 작업을 접수합니다. HTTP 202 응답의
+`data.extractionRunId`는 별도 상태·결과 조회에 사용할 ID입니다. 같은 제출을 재전송할 때는 선택 헤더 `Idempotency-Key`를 재사용하고, 실패 후 수동 재시도에는 새 키를 사용합니다.
 
-작업은 원문, TXT·MD·PDF의 전체 추출 텍스트, JPG·PNG 이미지 콘텐츠를 사용합니다. 처리 예산의 기본값은 원문과 문서 합계 UTF-8 48,000바이트 및 이미지 4장입니다. 배포 환경에서 `app.criteria.max-text-bytes`, `app.criteria.max-images`, `app.criteria.timeout`으로 조정할 수 있습니다.
+작업은 원문, TXT·MD·PDF의 전체 추출 텍스트, JPG·PNG 이미지 콘텐츠를 사용합니다. 처리 예산의 기본값은 원문과 문서 합계 UTF-8 48,000바이트 및 이미지 4장입니다. 배포 환경에서
+`app.criteria.max-text-bytes`, `app.criteria.max-images`, `app.criteria.timeout`으로 조정할 수 있습니다.
 
-후보를 모두 저장하면 제작 기준은 검토 가능한 초안 상태가 됩니다. 추출 성공·실패와 관계없이 최초 입력 텍스트, 첨부파일, 문서에서 추출한 텍스트를 보존합니다. 사용자당 동시 AI 작업은 한 건이며, 베타 기간에는 게스트 세션으로 사용자를 구분합니다.
+후보를 모두 저장하면 제작 기준은 검토 가능한 초안 상태가 됩니다. 추출 성공·실패와 관계없이 최초 입력 텍스트, 첨부파일, 문서에서 추출한 텍스트를 보존합니다. 사용자당 동시 AI 작업은 한 건이며, 베타 기간에는
+게스트 세션으로 사용자를 구분합니다.
 
 ## Swagger API 문서
 
@@ -146,7 +214,8 @@ TXT·MD는 UTF-8(BOM 허용)로 읽고, 텍스트 전용 PDF는 모든 페이지
 }
 ```
 
-- 생성 응답의 `data`는 `analysisId`만 포함합니다. `GET /analyses/{analysisId}`로 현재 상태를 조회하며, `COMPLETED` 상태일 때 상세 결과를 반환합니다. 실패 시 공개용 오류 코드와 메시지를 반환합니다.
+- 생성 응답의 `data`는 `analysisId`만 포함합니다. `GET /analyses/{analysisId}`로 현재 상태를 조회하며, `COMPLETED` 상태일 때 상세 결과를 반환합니다. 실패 시
+  공개용 오류 코드와 메시지를 반환합니다.
 - 저장되는 결과 유형은 `MISSING_INFO`, `AMBIGUOUS`, `BASELINE_CHANGE`, `TECH_CHECK`이며, 요청 원문 인용 필드는 `request_excerpt`입니다.
 - 확인사항은 최대 3개입니다. 기존 기준과 직접 충돌하거나 변경 가능성이 큰 내용 → 필수 정보 누락 → 모호한 표현 → 기술 확인 순으로 판단하고 선택합니다.
   확인 없이 진행하면 실제 방향 오류나 재작업 가능성이 있는 내용만 포함하며, 사소한 확인사항과 중복은 제외합니다. 3개를 억지로 채우지 않습니다.
@@ -186,12 +255,12 @@ TXT·MD는 UTF-8(BOM 허용)로 읽고, 텍스트 전용 PDF는 모든 페이지
 `local`에서는 Flyway가 `src/main/resources/db/local/R__halfthon_seed.sql`을 최초 실행 시와 파일 내용이 변경될 때 적용합니다.
 기존 `halfthon` 프로필은 같은 파일을 Spring SQL 초기화로 실행합니다. 공통 마이그레이션에는 샘플 데이터가 없습니다.
 
-| 데이터    | ID  | 내용                                             |
-|-----------|-----|--------------------------------------------------|
-| 게스트 사용자 | 1 | 하프톤 샘플 프로젝트 소유자 |
-| 프로젝트  | 1   | LUMEN 남성 향수 SNS 광고                         |
-| 제작 기준 | 1   | 버전 1, 8개 항목의 전체 기준 텍스트              |
-| 요청      | 1~8 | 제공된 Case 1~8 순서                             |
+| 데이터        | ID  | 내용                                |
+|---------------|-----|-------------------------------------|
+| 게스트 사용자 | 1   | 하프톤 샘플 프로젝트 소유자         |
+| 프로젝트      | 1   | LUMEN 남성 향수 SNS 광고            |
+| 제작 기준     | 1   | 버전 1, 8개 항목의 전체 기준 텍스트 |
+| 요청          | 1~8 | 제공된 Case 1~8 순서                |
 
 초기 데이터용 ID가 비어 있는 개발 DB에서 사용하세요. 재시작 시 이미 있는 ID는 건너뛰며 기존 데이터와 분석 이력은 변경하지 않습니다.
 Case 2와 3은 기획에 적힌 동일한 문구를 각각 별도 요청으로 저장했습니다. 기대 결과와 질문은 SQL 주석에만 기록합니다.

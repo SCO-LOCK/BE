@@ -1,31 +1,21 @@
-FROM ubuntu:latest
-LABEL authors="moonsy"
+FROM eclipse-temurin:21-jdk-noble AS builder
+WORKDIR /workspace
 
-ENTRYPOINT ["top", "-b"]
+COPY gradlew build.gradle settings.gradle ./
+COPY gradle/wrapper/ gradle/wrapper/
+COPY src/main/ src/main/
+RUN --mount=type=cache,target=/root/.gradle \
+    ./gradlew --no-daemon bootJar
 
-# ---------- build ----------
-FROM eclipse-temurin:21-jdk AS builder
-
+FROM eclipse-temurin:21-jre-noble
 WORKDIR /app
-
-COPY . .
-
-RUN chmod +x gradlew
-RUN ./gradlew clean bootJar -x test
-
-RUN JAR_FILE=$(find build/libs -name "*.jar" ! -name "*-plain.jar" | head -n 1) \
-    && cp "$JAR_FILE" app.jar
-
-
-# ---------- run ----------
-FROM eclipse-temurin:21-jre
-
 ENV TZ=UTC
 
-WORKDIR /app
+COPY --from=builder /workspace/build/libs/*.jar app.jar
 
-COPY --from=builder /app/app.jar app.jar
-
-EXPOSE 10000
+USER 10001:10001
+EXPOSE 8081
+HEALTHCHECK --interval=10s --timeout=3s --start-period=60s --retries=3 \
+    CMD curl -fsS "http://127.0.0.1:${PORT:-8081}/health" || exit 1
 
 ENTRYPOINT ["java", "-Duser.timezone=UTC", "-jar", "app.jar"]

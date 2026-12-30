@@ -13,11 +13,11 @@ import org.springframework.session.SessionRepository;
 import org.springframework.test.context.ActiveProfiles;
 
 @EnabledIfEnvironmentVariable(named = "FLYWAY_TEST_MYSQL_PORT", matches = "[0-9]+")
-@ActiveProfiles("mysql-test")
+@ActiveProfiles("dev")
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:mysql://127.0.0.1:${FLYWAY_TEST_MYSQL_PORT}/scolock_flyway_test",
         "spring.ai.openai.api-key=test-key-not-used",
-        "app.guest.allowed-origins=http://localhost:3000"
+        "GUEST_ALLOWED_ORIGINS=https://app.example.com"
 })
 class FlywayMigrationTests {
 
